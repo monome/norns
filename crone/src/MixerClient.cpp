@@ -62,6 +62,16 @@ MixerClient::MixerClient()
     tapePoll->setPeriod(50);
 }
 
+void MixerClient::stopDisk() {
+    tape.writer.stopDisk();
+    tape.reader.stopDisk();
+}
+
+void MixerClient::finishDisk() {
+    tape.writer.shutdown();
+    tape.reader.shutdown();
+}
+
 void MixerClient::process(jack_nframes_t numFrames) {
 
     Commands::mixerCommands.handlePending(this);

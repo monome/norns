@@ -1,3 +1,4 @@
+#include <atomic>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -41,8 +42,21 @@
 
 void print_version(void);
 
+static std::atomic<bool> is_initialized;
+
+bool matron_initialized(void) {
+    return is_initialized;
+}
+
+// runs once, from main() or from atexit()
 void matron_cleanup(void) {
-    system_cmd_deinit();
+    static bool done = false;
+    if (!is_initialized || done) {
+        return;
+    }
+    done = true;
+
+    system_cmd_stop();
     dev_monitor_deinit();
     osc_deinit();
     o_deinit();
@@ -52,11 +66,8 @@ void matron_cleanup(void) {
     i2c_deinit();
     battery_deinit();
     stat_deinit();
-    jack_client_deinit();
     ssd1322_deinit();
     screen_results_deinit();
-    fprintf(stderr, "matron shutdown complete\n");
-    exit(0);
 }
 
 int matron_main(int argc, char **argv) {
@@ -66,7 +77,6 @@ int matron_main(int argc, char **argv) {
     init_platform();
     printf("platform: %s (%d)\n", platform_name(), platform());
 
-    events_init(); // <-- must come first!
     if (config_init()) {
         fprintf(stderr, "configuration failed\n");
         return -1;
@@ -124,6 +134,7 @@ int matron_main(int argc, char **argv) {
     input_init();
 
     i2c_init();
+    is_initialized = true;
 
     fprintf(stderr, "running startup...\n");
     // i/o subsystems are ready; run user startup routine

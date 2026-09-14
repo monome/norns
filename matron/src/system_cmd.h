@@ -41,6 +41,9 @@ typedef struct {
 typedef struct system_cmd_pipe system_cmd_pipe_t;
 
 extern void system_cmd_init(void);
+// refuses new jobs and requests cancellation without waiting for callbacks
+extern void system_cmd_stop(void);
+// stops jobs and waits for their completion callbacks
 extern void system_cmd_deinit(void);
 
 extern bool system_cmd(const char *cmd, int ref);
