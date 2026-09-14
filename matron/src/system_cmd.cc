@@ -10,6 +10,7 @@
 #include "subprocess.h"
 #include "system_cmd_platform.h"
 
+#include "log.h"
 #include "system_cmd.h"
 
 //----------------------------
@@ -173,7 +174,7 @@ static handle_t *handle_start(const char *const argv[], int flags, int *err) {
 
     *err = subprocess_start(argv, flags, &h->child);
     if (*err != 0) {
-        fprintf(stderr, "system_cmd: could not start %s: %s\n", argv[0], strerror(*err));
+        norns_log(stderr, "system_cmd: could not start %s: %s\n", argv[0], strerror(*err));
         free(h);
         return NULL;
     }
@@ -287,11 +288,11 @@ static int capture_finish(capture_t *cap, int error) {
 // stdin instead
 static void log_cmd_failure(const char *label, const char *cmd, const handle_t *h) {
     if (h->error != 0) {
-        fprintf(stderr, "%s: command (%s) failed: %s\n", label, cmd, strerror(h->error));
+        norns_log(stderr, "%s: command (%s) failed: %s\n", label, cmd, strerror(h->error));
     } else if (h->status.signalled) {
-        fprintf(stderr, "%s: command (%s) failed: killed by signal %d\n", label, cmd, h->status.code);
+        norns_log(stderr, "%s: command (%s) failed: killed by signal %d\n", label, cmd, h->status.code);
     } else {
-        fprintf(stderr, "%s: command (%s) failed: exit status %d\n", label, cmd, h->status.code);
+        norns_log(stderr, "%s: command (%s) failed: exit status %d\n", label, cmd, h->status.code);
     }
 }
 
@@ -411,7 +412,7 @@ static void run_detach_job(const job_t *job) {
     int err;
     handle_t *h = handle_start(launcher.argv, SUBPROCESS_STDOUT | SUBPROCESS_STDERR, &err);
     if (h == NULL) {
-        fprintf(stderr, "system_cmd_detached: could not start the launcher for unit %s\n", job->unit);
+        norns_log(stderr, "system_cmd_detached: could not start the launcher for unit %s\n", job->unit);
         post_launch_done(job->cb_ref, false, "could not start the launcher");
         return;
     }
@@ -542,7 +543,7 @@ static void worker_start(worker_t *worker, const char *name) {
     }
     worker->cancel = subprocess_cancel_create();
     if (worker->cancel == NULL) {
-        fprintf(stderr, "system_cmd: could not create the stop pipe\n");
+        norns_log(stderr, "system_cmd: could not create the stop pipe\n");
         return;
     }
     worker->quit = false;
@@ -550,7 +551,7 @@ static void worker_start(worker_t *worker, const char *name) {
     worker->name = name;
     if (pthread_create(&worker->thread, NULL, worker_main, worker) != 0) {
         subprocess_cancel_destroy(worker->cancel);
-        fprintf(stderr, "system_cmd: could not start the command thread\n");
+        norns_log(stderr, "system_cmd: could not start the command thread\n");
         return;
     }
     worker->started = true;
@@ -567,7 +568,7 @@ void system_cmd_init(void) {
     pthread_mutex_unlock(&jobs_lock);
 }
 
-void system_cmd_deinit(void) {
+void system_cmd_stop(void) {
     pthread_mutex_lock(&jobs_lock);
     for (size_t i = 0; i < sizeof(workers) / sizeof(workers[0]); ++i) {
         worker_t *worker = workers[i];
@@ -578,6 +579,10 @@ void system_cmd_deinit(void) {
     }
     pthread_cond_broadcast(&jobs_ready);
     pthread_mutex_unlock(&jobs_lock);
+}
+
+void system_cmd_deinit(void) {
+    system_cmd_stop();
     for (size_t i = 0; i < sizeof(workers) / sizeof(workers[0]); ++i) {
         worker_t *worker = workers[i];
         if (worker->started) {
@@ -642,7 +647,7 @@ bool system_action(const char *action, int cb_ref) {
     const char *cmd = NULL;
     const char *unit = NULL;
     if (!system_cmd_platform_action(action, buf, sizeof(buf), &cmd, &unit)) {
-        fprintf(stderr, "system_action: unknown action (%s)\n", action);
+        norns_log(stderr, "system_action: unknown action (%s)\n", action);
         return false;
     }
     job_t *job = job_new(cmd, unit, cb_ref);

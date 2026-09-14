@@ -13,6 +13,7 @@
 #include "SoftcutClient.h"
 
 #include "crone.h"
+#include "log.h"
 
 static inline void sleep(int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
@@ -21,21 +22,48 @@ static inline void sleep(int ms) {
 static std::unique_ptr<crone::MixerClient> m;
 static std::unique_ptr<crone::SoftcutClient> sc;
 
-void crone_cleanup() {
-    std::cout << "stopping clients" << std::endl;
+static void log_jack_error(const char *message) {
+    norns_log(stderr, "%s\n", message);
+}
+
+static void log_jack_info(const char *message) {
+    norns_log(stdout, "%s\n", message);
+}
+
+void crone_stop_input() {
+    crone::OscInterface::deinit();
+}
+
+void crone_stop_audio() {
+    m->getVuPoll()->shutdown();
+    m->getTapePoll()->shutdown();
+    sc->getPhasePoll()->shutdown();
+    norns_log(stdout, "stopping clients\n");
     m->stop();
     sc->stop();
-    std::cout << "cleaning up clients..." << std::endl;
+}
+
+void crone_finish_disk() {
+    crone::BufDiskWorker::stop();
+    m->stopDisk();
+    m->finishDisk();
+    crone::BufDiskWorker::shutdown();
+}
+
+void crone_cleanup() {
+    norns_log(stdout, "cleaning up clients...\n");
     m->cleanup();
     sc->cleanup();
-    crone::OscInterface::deinit();
-    std::cout << "goodbye" << std::endl;
+    norns_log(stdout, "goodbye\n");
 }
 
 int crone_main() {
     using namespace crone;
     using std::cout;
     using std::endl;
+
+    jack_set_error_function(log_jack_error);
+    jack_set_info_function(log_jack_info);
 
     m = std::make_unique<MixerClient>();
     sc = std::make_unique<SoftcutClient>();
@@ -74,6 +102,9 @@ int main() {
         sleep(100);
     }
     
+    crone_stop_input();
+    crone_stop_audio();
+    crone_finish_disk();
     crone_cleanup();
 
  }

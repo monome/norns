@@ -132,6 +132,9 @@ def build(bld):
 
     norns_sources = [
         'main.cpp',
+        'log_linux.cpp',
+        'shutdown.cpp',
+        'shutdown_linux.cpp',
     ]
 
     norns_libs = [
