@@ -34,6 +34,7 @@
 #include "screen_events.h"
 #include "screen_results.h"
 #include "stat.h"
+#include "system_cmd.h"
 
 #include "oracle.h"
 #include "weaver.h"
@@ -41,6 +42,7 @@
 void print_version(void);
 
 void matron_cleanup(void) {
+    system_cmd_deinit();
     dev_monitor_deinit();
     osc_deinit();
     o_deinit();
@@ -69,6 +71,8 @@ int matron_main(int argc, char **argv) {
         fprintf(stderr, "configuration failed\n");
         return -1;
     }
+
+    system_cmd_init();
 
     metros_init();
 

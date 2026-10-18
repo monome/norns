@@ -222,7 +222,8 @@ norns.is_shield = _norns.platform_shield()
 -- @tparam string cmd shell command to execute
 -- @tparam ?func callback the callback will be called with the output of the
 -- command after it completes. if the callback is nil, then print the output
--- instead.
+-- instead. if the output could not be captured, the callback gets an empty
+-- string and an error message.
 norns.system_cmd = function(cmd, callback)
   return _norns.system_cmd(cmd, callback or print)
 end
