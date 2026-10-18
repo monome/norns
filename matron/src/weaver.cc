@@ -5,6 +5,7 @@
  */
 
 // standard
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2890,12 +2891,21 @@ void w_handle_softcut_position(int idx, float pos) {
 }
 
 // handle system command capture
-void w_handle_system_cmd(char *capture, const int cb_ref) {
+void w_handle_system_cmd(char *capture, size_t size, int error, const int cb_ref) {
     lua_rawgeti(lvm, LUA_REGISTRYINDEX, cb_ref);
-    lua_pushstring(lvm, capture != NULL ? capture : "");
-    l_report(lvm, l_docall(lvm, 1, 0));
+    if (size > 0) {
+        lua_pushlstring(lvm, capture, size - 1);
+    } else {
+        // an event posted with no size carries a terminated string
+        lua_pushstring(lvm, capture != NULL ? capture : "");
+    }
+    if (error != 0) {
+        lua_pushstring(lvm, strerror(error));
+    }
+    l_report(lvm, l_docall(lvm, error != 0 ? 2 : 1, 0));
     // free the callback ref created in _system_cmd
     luaL_unref(lvm, LUA_REGISTRYINDEX, cb_ref);
+    system_cmd_handled();
 }
 
 // handle detached system action launch result. ok reports the launch, not how
@@ -3530,8 +3540,13 @@ int _execute(lua_State *l) {
     const char *cmd = luaL_checkstring(l, 1);
     char *capture = NULL;
     size_t size = 0;
-    system_cmd_sync(cmd, &capture, &size);
-    lua_pushstring(l, capture ? capture : "");
+    if (!system_cmd_sync(cmd, &capture, &size, NULL)) {
+        const int error = errno;
+        lua_pushnil(l);
+        lua_pushstring(l, strerror(error));
+        return 2;
+    }
+    lua_pushlstring(l, capture, size - 1);
     free(capture);
     return 1;
 }

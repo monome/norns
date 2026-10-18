@@ -34,6 +34,8 @@ def build(bld):
         '../matron/src/screen_events.cc',
         '../matron/src/screen_results.cc',
         '../matron/src/snd_file.cc',
+        '../matron/src/subprocess_linux.cc',
+        '../matron/src/system_cmd_linux.cc',
         '../matron/src/system_cmd.cc',
         '../matron/src/clock.cc',
         '../matron/src/clocks/clock_internal.cc',
@@ -89,7 +91,6 @@ def build(bld):
         'LUA53',
         'LIBLO',
         'LIBMONOME',
-        'NNG',
         'ATOMIC',
         'SNDFILE',
         'AVAHI-COMPAT-LIBDNS_SD',
@@ -131,10 +132,6 @@ def build(bld):
 
     norns_sources = [
         'main.cpp',
-        'sidecar.cpp',
-        'sidecar_lines.cpp',
-        'sidecar_msg.cpp',
-        'sidecar_shell.cpp'
     ]
 
     norns_libs = [
