@@ -4,14 +4,19 @@
 	"name": "Norns RPiOS Dockerfile",
 	"build": {
 		"context": "..",
-		"dockerfile": "../Dockerfile",
-		"cacheFrom": "ghcr.io/monome/norns-ci:latest",
+		"dockerfile": "../../Dockerfile",
+		"cacheFrom": "ghcr.io/monome/norns-ci-trixie:latest",
 		"options": [
-			"--platform=linux/arm/v8"
-		]
+			"--platform=linux/arm64"
+		],
+		"args": {
+			"DEBIAN_DIST_NAME": "trixie",
+			"DEBIAN_IMAGE_REPO": "n4jm4/raspberry-pi-os",
+			"PLATFORM": "linux/arm64"
+		}
 	},
     "runArgs": [
-        "--platform=linux/arm/v8"
+        "--platform=linux/arm64"
     ],
 	"workspaceMount": "source=${localWorkspaceFolder},target=/norns-build,type=bind,consistency=cached",
 	"workspaceFolder": "/norns-build",

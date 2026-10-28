@@ -1,4 +1,9 @@
-FROM --platform=linux/arm/v8 dtcooper/raspberrypi-os:bullseye AS build_armv8
+ARG DEBIAN_DIST_NAME=bullseye
+ARG DEBIAN_IMAGE_REPO=dtcooper/raspberrypi-os
+ARG BASE_IMAGE=$DEBIAN_IMAGE_REPO:$DEBIAN_DIST_NAME
+ARG PLATFORM=linux/arm/v7
+
+FROM --platform=$PLATFORM $BASE_IMAGE AS pios_builder
 LABEL org.opencontainers.image.source=https://github.com/monome/norns
 
 # norns-ci container definition
@@ -19,7 +24,8 @@ LABEL org.opencontainers.image.source=https://github.com/monome/norns
 #
 #    % docker run -v $(pwd):/norns-build --platform linux/arm64 -t ghcr.io/monome/norns-ci:latest
 #
-# You can also specify the registry as a cache source when building the container locally:
+# You can also specify the registry as a cache source when building the container locally,
+# but note that the registry will likely only have linux/arm/v8 (32-bit) container layers cached.
 #
 #    % docker build -t norns-ci . --cache-from ghcr.io/monome/norns-ci:latest
 #
@@ -35,6 +41,9 @@ LABEL org.opencontainers.image.source=https://github.com/monome/norns
 #
 # note: packages not installed because of no package or no candidates: usbmount, midisport-firmware
 
+# copy pre-FROM build arg into this stage
+ARG DEBIAN_DIST_NAME
+
 ENV LANG=C.UTF-8 \
     DEBIAN_FRONTEND=noninteractive \
     LIBMONOME_VERSION=1.4.9 \
@@ -43,9 +52,10 @@ ENV LANG=C.UTF-8 \
     SUPERCOLLIDER_PLUGINS_VERSION=3.13.0 \
     NNG_VERSION=1.11
 
-RUN \
-    rm /etc/apt/sources.list && \
-    echo 'deb [trusted=yes] http://raspbian.raspberrypi.org/raspbian/ bullseye main contrib non-free rpi' > /etc/apt/sources.list
+RUN if [ "$DEBIAN_DIST_NAME" = "bullseye" ]; then \
+    rm /etc/apt/sources.list; \
+    echo 'deb [trusted=yes] http://raspbian.raspberrypi.org/raspbian/ bullseye main contrib non-free rpi' > /etc/apt/sources.list; \
+    fi
 
 RUN apt-get update -yq && apt-get install -y \
     bc \

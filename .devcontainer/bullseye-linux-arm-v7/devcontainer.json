@@ -1,0 +1,41 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the
+// README at: https://github.com/devcontainers/templates/tree/main/src/docker-existing-dockerfile
+{
+	"name": "Norns RPiOS Dockerfile",
+	"build": {
+		"context": "..",
+		"dockerfile": "../../Dockerfile",
+		"cacheFrom": "ghcr.io/monome/norns-ci-bullseye:latest",
+		"options": [
+			"--platform=linux/arm/v7"
+		],
+		"args": {
+			"DEBIAN_DIST_NAME": "bullseye",
+			"DEBIAN_IMAGE_REPO": "dtcooper/raspberrypi-os",
+			"PLATFORM": "linux/arm/v7"
+		}
+	},
+    "runArgs": [
+        "--platform=linux/arm/v7"
+    ],
+	"workspaceMount": "source=${localWorkspaceFolder},target=/norns-build,type=bind,consistency=cached",
+	"workspaceFolder": "/norns-build",
+	"updateRemoteUserUID": true,
+	"customizations": {
+		"vscode": {
+			"settings": {
+				"tasks": {
+					"version": "2.0.0",
+					"tasks": [
+						{
+							"label": "Configure and build with waf (Release)",
+							"type": "shell",
+							"group": "build",
+							"command": "./waf configure --release && ./waf build --release"
+						}
+					]
+				}
+			}
+		}
+	}
+}

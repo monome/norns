@@ -4,6 +4,14 @@ inputs:
   GITHUB_TOKEN:
     description: 'GitHub token for GHCR access'
     required: true
+  PLATFORM:
+    description: 'target platform, default: linux/arm/v7'
+    required: false
+    default: linux/arm/v7
+  DEBIAN_DIST_NAME:
+    description: 'target distro version, default: bullseye'
+    required: false
+    default: bullseye
 
 runs:
   using: "composite"
@@ -14,11 +22,30 @@ runs:
         registry: ghcr.io
         username: ${{ github.repository_owner }}
         password: ${{ inputs.GITHUB_TOKEN }}
+    - name: Set up QEMU for multi-architecture builds
+      uses: docker/setup-qemu-action@v3
+    - name: Setup Docker buildx for multi-architecture builds
+      uses: docker/setup-buildx-action@v3
+      with:
+        use: true
+    - name: Create clean platform tag
+      env:
+        PLATFORM: ${{ inputs.PLATFORM }}
+      shell: bash
+      run: |
+        echo "PLATFORM_TAG=${PLATFORM//\//-}" >> $GITHUB_ENV
     - name: Build inside dev container and update GHCR
       uses: devcontainers/ci@v0.3
+      env:
+        DEBIAN_DIST_NAME: ${{ inputs.DEBIAN_DIST_NAME }}
+        DEBIAN_IMAGE_REPO: ${{ inputs.DEBIAN_IMAGE_REPO }}
+        PLATFORM: ${{ inputs.PLATFORM }}
       with:
-        imageName: ghcr.io/monome/norns-ci
-        cacheFrom: ghcr.io/monome/norns-ci
+        imageName: ghcr.io/monome/norns-ci-${{ inputs.DEBIAN_DIST_NAME }}
+        cacheFrom: ghcr.io/monome/norns-ci-${{ inputs.DEBIAN_DIST_NAME }}
+        platform: ${{ inputs.PLATFORM }}
+        configFile: ./.devcontainer/${{ inputs.DEBIAN_DIST_NAME }}-${{ env.PLATFORM_TAG }}/devcontainer.json
         push: filter
         refFilterForPush: refs/heads/main
-        runCmd: ./waf configure --release && ./waf build --release
+        runCmd: ./waf configure --release && ./waf build --release && sh ./test.sh
+        inheritEnv: true
