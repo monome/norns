@@ -18,10 +18,14 @@
 
 #define SYSTEM_CMD_TERM_GRACE_MS 2000
 #define SYSTEM_CMD_DETACH_OUTPUT_BYTES 4096
+#define SYSTEM_CMD_CAPTURE_MAX (16 * 1024 * 1024)
 
 typedef struct {
     char *buf;
     size_t len;
+    size_t room;
+    size_t max; // zero for no limit
+    bool truncated;
 } capture_t;
 
 typedef struct {
@@ -231,13 +235,27 @@ static void handle_close(handle_t *h, system_cmd_status_t *status) {
 
 static int capture_append(void *ctx, const char *chunk, size_t size) {
     capture_t *cap = (capture_t *)ctx;
-    char *grown = (char *)realloc(cap->buf, cap->len + size);
-    if (grown == NULL) {
-        return ENOMEM;
+    const bool is_over = cap->max != 0 && size > cap->max - cap->len;
+    const size_t take = is_over ? cap->max - cap->len : size;
+    const size_t needed = cap->len + take;
+    if (needed > cap->room) {
+        size_t room = needed > cap->room * 2 ? needed : cap->room * 2;
+        if (cap->max != 0 && room > cap->max) {
+            room = cap->max;
+        }
+        char *grown = (char *)realloc(cap->buf, room);
+        if (grown == NULL) {
+            return ENOMEM;
+        }
+        cap->buf = grown;
+        cap->room = room;
     }
-    memcpy(grown + cap->len, chunk, size);
-    cap->buf = grown;
-    cap->len += size;
+    memcpy(cap->buf + cap->len, chunk, take);
+    cap->len = needed;
+    if (is_over && !cap->truncated) {
+        cap->truncated = true;
+        norns_log(stderr, "system_cmd: output exceeded cap, truncating\n");
+    }
     return 0;
 }
 
@@ -248,7 +266,7 @@ static int capture_finish(capture_t *cap, int error) {
             out[cap->len] = '\0';
             cap->buf = out;
             cap->len += 1;
-            return 0;
+            return cap->truncated ? EMSGSIZE : 0;
         }
         error = ENOMEM;
     }
@@ -336,6 +354,7 @@ static void post_cmd_result(int cb_ref, char *capture, size_t size, int error) {
 
 static void run_cmd_job(const job_t *job) {
     capture_t cap = {};
+    cap.max = SYSTEM_CMD_CAPTURE_MAX;
 
     int err;
     handle_t *h = handle_open(job->cmd, &err);

@@ -2893,14 +2893,14 @@ void w_handle_softcut_position(int idx, float pos) {
 // handle system command capture
 void w_handle_system_cmd(char *capture, size_t size, int error, const int cb_ref) {
     lua_rawgeti(lvm, LUA_REGISTRYINDEX, cb_ref);
-    if (error != 0) {
-        lua_pushliteral(lvm, "");
-        lua_pushstring(lvm, strerror(error));
-    } else if (size > 0) {
+    if (size > 0) {
         lua_pushlstring(lvm, capture, size - 1);
     } else {
         // an event posted with no size carries a terminated string
         lua_pushstring(lvm, capture != NULL ? capture : "");
+    }
+    if (error != 0) {
+        lua_pushstring(lvm, strerror(error));
     }
     l_report(lvm, l_docall(lvm, error != 0 ? 2 : 1, 0));
     // free the callback ref created in _system_cmd
