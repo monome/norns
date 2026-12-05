@@ -87,7 +87,7 @@ function Device.new(name, device_type)
 end
 
 function Device:refresh()
-  local cmd = "nmcli --terse device show " .. self.name
+  local cmd = "nmcli --terse device show " .. self.name .. " 2>&1"
   local info = collect_info(cmd)
   if info ~= nil then
     self.info = info
@@ -135,7 +135,7 @@ end
 
 function Connection:refresh()
   local cmd = "nmcli --terse --fields GENERAL,IP4,connection.type"
-  cmd = cmd .. " connection show id '" .. self.name .. "'"
+  cmd = cmd .. " connection show id '" .. self.name .. "' 2>&1"
 
   local info = collect_info(cmd)
   if info ~= nil then

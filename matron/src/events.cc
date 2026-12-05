@@ -322,7 +322,7 @@ static void handle_event(union event_data *ev) {
         w_handle_startup_ready_timeout();
         break;
     case EVENT_SYSTEM_CMD:
-        w_handle_system_cmd(ev->system_cmd.capture, ev->system_cmd.cb_ref);
+        w_handle_system_cmd(ev->system_cmd.capture, ev->system_cmd.size, ev->system_cmd.error, ev->system_cmd.cb_ref);
         break;
     case EVENT_SYSTEM_CMD_DONE:
         w_handle_system_cmd_done(ev->system_cmd_done.ok, ev->system_cmd_done.err, ev->system_cmd_done.cb_ref);
