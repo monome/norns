@@ -57,13 +57,16 @@ def configure(conf):
 
     conf.env.append_unique('CFLAGS', ['-std=gnu11', '-Wall', '-Wextra', '-Werror'])
     conf.env.append_unique('CFLAGS', ['-g'])
-    conf.env.append_unique('CXXFLAGS', ['-std=c++14', '-faligned-new'])
+    #conf.env.append_unique('CXXFLAGS', ['-std=c++14', '-faligned-new'])
+    conf.env.append_unique('CXXFLAGS', ['-std=c++17', '-faligned-new'])
     conf.define('_GNU_SOURCE', 1)
 
     conf.check_cfg(package='alsa', args=['--cflags', '--libs'])
     conf.check_cfg(package='libudev', args=['--cflags', '--libs'])
     conf.check_cfg(package='libevdev', args=['--cflags', '--libs'])
     conf.check_cfg(package='libgpiod', args=['--cflags', '--libs'])
+    conf.check_cfg(package='glib-2.0', args=['--cflags', '--libs'],
+        uselib_store='GLIB', define_name='HAVE_GLIB')
     conf.check_cfg(package='liblo', args=['--cflags', '--libs'])
     conf.check_cfg(package='cairo', args=['--cflags', '--libs'])
     conf.check_cfg(package='cairo-ft', args=['--cflags', '--libs'])
