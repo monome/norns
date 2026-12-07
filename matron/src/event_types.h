@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-// lo_message is opaque here. files using it include oracle.h for the full definition.
-typedef void *lo_message;
+// liblo's type-only header defines lo_message without pulling in the full API.
+#include <lo/lo_types.h>
 
 // NOTE: new event types *must* be added to the end of the enum in the order
 // maintain ABI compatibility with compiled modules which interact with the
