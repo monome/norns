@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-24.04-arm
-            distro: bullsye
+            distro: bullseye
             image-repo: dtcooper/raspberrypi-os
             platform: linux/arm/v7
             experimental: false

@@ -33,7 +33,7 @@ runs:
         PLATFORM: ${{ inputs.PLATFORM }}
       shell: bash
       run: |
-        echo "PLATFORM_TAG=${PLATFORM/\//-}" >> $GITHUB_ENV
+        echo "PLATFORM_TAG=${PLATFORM//\//-}" >> $GITHUB_ENV
     - name: Build inside dev container and update GHCR
       uses: devcontainers/ci@v0.3
       env:
