@@ -41,6 +41,9 @@ LABEL org.opencontainers.image.source=https://github.com/monome/norns
 #
 # note: packages not installed because of no package or no candidates: usbmount, midisport-firmware
 
+# copy build arg to the environment
+ENV DEBIAN_DIST_NAME=$DEBIAN_DIST_NAME
+
 ENV LANG=C.UTF-8 \
     DEBIAN_FRONTEND=noninteractive \
     LIBMONOME_VERSION=1.4.9 \
