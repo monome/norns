@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-test:
+  build-and-test-cpp:
     strategy:
       fail-fast: false
       matrix:
@@ -80,3 +80,31 @@ jobs:
           else
             echo "✅ clang-format check - all C/C++ code is properly formatted"
           fi
+
+  test-lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install lua
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.3
+      - name: run lua tests
+        run: ./test-lua.sh
+
+  test-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: run update.sh dry-run tests
+        run: bash update/test-update.sh
+
+  ci-required:
+    if: always()
+    needs: [ build-and-test-cpp, lint-lua, clang-format-check, test-lua, test-update ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all required jobs
+        uses: re-actors/alls-green@release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}
