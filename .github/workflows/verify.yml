@@ -19,7 +19,11 @@ jobs:
           - runner: ubuntu-24.04-arm
             distro: trixie
             image-repo: n4jm4/raspberry-pi-os
-            platform: linux/arm/v8
+            platform: linux/arm/v7
+          - runner: ubuntu-24.04-arm
+            distro: trixie
+            image-repo: n4jm4/raspberry-pi-os
+            platform: linux/arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7

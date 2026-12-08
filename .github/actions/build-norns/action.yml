@@ -45,3 +45,4 @@ runs:
         push: filter
         refFilterForPush: refs/heads/main
         runCmd: ./waf configure --release && ./waf build --release
+        inheritEnv: true
