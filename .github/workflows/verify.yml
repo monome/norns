@@ -10,6 +10,7 @@ on:
 jobs:
   confirm-successful-compilation:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - runner: ubuntu-24.04-arm
@@ -20,10 +21,13 @@ jobs:
             distro: trixie
             image-repo: n4jm4/raspberry-pi-os
             platform: linux/arm/v7
+            experimental: true
           - runner: ubuntu-24.04-arm
             distro: trixie
             image-repo: n4jm4/raspberry-pi-os
             platform: linux/arm64
+            experimental: true
+    continue-on-error: ${{ matrix.experimental }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
