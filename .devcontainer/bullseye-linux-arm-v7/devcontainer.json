@@ -5,18 +5,18 @@
 	"build": {
 		"context": "..",
 		"dockerfile": "../Dockerfile",
-		"cacheFrom": "ghcr.io/monome/norns-ci-${localEnv:DEBIAN_DIST_NAME}:latest",
+		"cacheFrom": "ghcr.io/monome/norns-ci-bullseye:latest",
 		"options": [
-			"--platform=${localEnv:PLATFORM}"
+			"--platform=linux/arm/v7"
 		],
 		"args": {
-			"DEBIAN_DIST_NAME": "${localEnv:DEBIAN_DIST_NAME}",
-			"DEBIAN_IMAGE_REPO": "${localEnv:DEBIAN_IMAGE_REPO}",
-			"PLATFORM": "${localEnv:PLATFORM}"
+			"DEBIAN_DIST_NAME": "bullseye",
+			"DEBIAN_IMAGE_REPO": "dtcooper/raspberrypi-os",
+			"PLATFORM": "linux/arm/v7"
 		}
 	},
     "runArgs": [
-        "--platform=${localEnv:PLATFORM}"
+        "--platform=linux/arm/v7"
     ],
 	"workspaceMount": "source=${localWorkspaceFolder},target=/norns-build,type=bind,consistency=cached",
 	"workspaceFolder": "/norns-build",
