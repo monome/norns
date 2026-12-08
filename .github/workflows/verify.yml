@@ -15,17 +15,14 @@ jobs:
         include:
           - runner: ubuntu-24.04-arm
             distro: bullseye
-            image-repo: dtcooper/raspberrypi-os
             platform: linux/arm/v7
             experimental: false
           - runner: ubuntu-24.04-arm
             distro: trixie
-            image-repo: n4jm4/raspberry-pi-os
             platform: linux/arm/v7
             experimental: true
           - runner: ubuntu-24.04-arm
             distro: trixie
-            image-repo: n4jm4/raspberry-pi-os
             platform: linux/arm64
             experimental: true
     continue-on-error: ${{ matrix.experimental }}
@@ -39,7 +36,6 @@ jobs:
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEBIAN_DIST_NAME: ${{ matrix.distro }}
-          DEBIAN_IMAGE_REPO: ${{ matrix.image-repo }}
           PLATFORM: ${{ matrix.platform }}
 
   lint-lua:
