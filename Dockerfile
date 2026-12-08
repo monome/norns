@@ -41,8 +41,8 @@ LABEL org.opencontainers.image.source=https://github.com/monome/norns
 #
 # note: packages not installed because of no package or no candidates: usbmount, midisport-firmware
 
-# copy build arg to the environment
-ENV DEBIAN_DIST_NAME=$DEBIAN_DIST_NAME
+# copy pre-FROM build arg into this stage
+ARG DEBIAN_DIST_NAME
 
 ENV LANG=C.UTF-8 \
     DEBIAN_FRONTEND=noninteractive \
@@ -52,7 +52,7 @@ ENV LANG=C.UTF-8 \
     SUPERCOLLIDER_PLUGINS_VERSION=3.13.0 \
     NNG_VERSION=1.11
 
-RUN if [[ "$DEBIAN_DIST_NAME" == "bullseye" ]]; then \
+RUN if [ "$DEBIAN_DIST_NAME" = "bullseye" ]; then \
     rm /etc/apt/sources.list; \
     echo 'deb [trusted=yes] http://raspbian.raspberrypi.org/raspbian/ bullseye main contrib non-free rpi' > /etc/apt/sources.list; \
     fi
