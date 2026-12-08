@@ -44,5 +44,5 @@ runs:
         platform: ${{ inputs.PLATFORM }}
         push: filter
         refFilterForPush: refs/heads/main
-        runCmd: ./waf configure --release && ./waf build --release
+        runCmd: ./waf configure --release && ./waf build --release && sh ./test.sh
         inheritEnv: true

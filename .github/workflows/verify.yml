@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  confirm-successful-compilation:
+  build-and-test:
     strategy:
       fail-fast: false
       matrix:
@@ -17,6 +17,7 @@ jobs:
             distro: bullsye
             image-repo: dtcooper/raspberrypi-os
             platform: linux/arm/v7
+            experimental: false
           - runner: ubuntu-24.04-arm
             distro: trixie
             image-repo: n4jm4/raspberry-pi-os
