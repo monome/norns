@@ -4,7 +4,7 @@
 	"name": "Norns RPiOS Dockerfile",
 	"build": {
 		"context": "..",
-		"dockerfile": "../Dockerfile",
+		"dockerfile": "../../Dockerfile",
 		"cacheFrom": "ghcr.io/monome/norns-ci-trixie:latest",
 		"options": [
 			"--platform=linux/arm/v7"
