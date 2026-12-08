@@ -5,13 +5,18 @@
 	"build": {
 		"context": "..",
 		"dockerfile": "../Dockerfile",
-		"cacheFrom": "ghcr.io/monome/norns-ci:latest",
+		"cacheFrom": "ghcr.io/monome/norns-ci-${localEnv:DEBIAN_DIST_NAME}:latest",
 		"options": [
-			"--platform=linux/arm/v8"
-		]
+			"--platform=${localEnv:PLATFORM}"
+		],
+		"args": {
+			"DEBIAN_DIST_NAME": "${localEnv:DEBIAN_DIST_NAME}",
+			"DEBIAN_IMAGE_REPO": "${localEnv:DEBIAN_IMAGE_REPO}",
+			"PLATFORM": "${localEnv:PLATFORM}"
+		}
 	},
     "runArgs": [
-        "--platform=linux/arm/v8"
+        "--platform=${localEnv:PLATFORM}"
     ],
 	"workspaceMount": "source=${localWorkspaceFolder},target=/norns-build,type=bind,consistency=cached",
 	"workspaceFolder": "/norns-build",

@@ -9,7 +9,18 @@ on:
 
 jobs:
   confirm-successful-compilation:
-    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            distro: bullsye
+            image-repo: dtcooper/raspberrypi-os
+            platform: linux/arm/v7
+          - runner: ubuntu-24.04-arm
+            distro: trixie
+            image-repo: n4jm4/raspberry-pi-os
+            platform: linux/arm/v8
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -18,6 +29,9 @@ jobs:
         uses: ./.github/actions/build-norns
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEBIAN_DIST_NAME: ${{ matrix.distro }}
+          DEBIAN_IMAGE_REPO: ${{ matrix.image-repo }}
+          PLATFORM: ${{ matrix.platform }}
 
   lint-lua:
     runs-on: ubuntu-latest

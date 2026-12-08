@@ -1,6 +1,7 @@
-ARG DEBIAN_DIST_NAME=trixie
-ARG BASE_IMAGE=n4jm4/raspberry-pi-os:$DEBIAN_DIST_NAME
-ARG PLATFORM=linux/arm/v8
+ARG DEBIAN_DIST_NAME=bullseye
+ARG BASE_IMAGE_REPO=dtcooper/raspberrypi-os
+ARG BASE_IMAGE=$BASE_IMAGE_REPO:$DEBIAN_DIST_NAME
+ARG PLATFORM=linux/arm/v7
 
 FROM --platform=$PLATFORM $BASE_IMAGE AS pios_builder
 LABEL org.opencontainers.image.source=https://github.com/monome/norns

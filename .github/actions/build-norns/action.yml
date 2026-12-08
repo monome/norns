@@ -4,6 +4,18 @@ inputs:
   GITHUB_TOKEN:
     description: 'GitHub token for GHCR access'
     required: true
+  PLATFORM:
+    description: 'target platform, default: linux/arm/v7'
+    required: false
+    default: linux/arm/v7
+  DEBIAN_DIST_NAME:
+    description: 'target distro version, default: bullseye'
+    required: false
+    default: bullseye
+  DEBIAN_IMAGE_REPO:
+    description: 'dockerhub repo for debian images, default: dtcooper/raspberrypi-os'
+    required: false
+    default: dtcooper/raspberrypi-os
 
 runs:
   using: "composite"
@@ -16,10 +28,14 @@ runs:
         password: ${{ inputs.GITHUB_TOKEN }}
     - name: Build inside dev container and update GHCR
       uses: devcontainers/ci@v0.3
+      env:
+        DEBIAN_DIST_NAME: ${{ inputs.DEBIAN_DIST_NAME }}
+        DEBIAN_IMAGE_REPO: ${{ inputs.DEBIAN_IMAGE_REPO }}
+        PLATFORM: ${{ inputs.PLATFORM }}
       with:
-        imageName: ghcr.io/monome/norns-ci
-        cacheFrom: ghcr.io/monome/norns-ci
-        platform: linux/arm/v8
+        imageName: ghcr.io/monome/norns-ci-${{ inputs.DEBIAN_DIST_NAME }}
+        cacheFrom: ghcr.io/monome/norns-ci-${{ inputs.DEBIAN_DIST_NAME }}
+        platform: ${{ inputs.PLATFORM }}
         push: filter
         refFilterForPush: refs/heads/main
         runCmd: ./waf configure --release && ./waf build --release
