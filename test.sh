@@ -14,4 +14,3 @@ echo "-"
 
 # run unit tests (--alltests forces execution even if cached)
 ./waf --alltests test "$@"
-

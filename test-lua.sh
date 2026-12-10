@@ -9,4 +9,4 @@ echo "-"
 export LUA_PATH="?.lua;?/init.lua;lua/?.lua;lua/lib/?.lua;lua/test/?.lua"
 
 # run the test runner - this will discover and run all *_test.lua files
-lua5.3 lua/test/test_runner.lua
+lua lua/test/test_runner.lua
