@@ -23,9 +23,9 @@ runs:
         username: ${{ github.repository_owner }}
         password: ${{ inputs.GITHUB_TOKEN }}
     - name: Set up QEMU for multi-architecture builds
-      uses: docker/setup-qemu-action@v3
+      uses: docker/setup-qemu-action@v4
     - name: Setup Docker buildx for multi-architecture builds
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@v4
       with:
         use: true
     - name: Create clean platform tag
