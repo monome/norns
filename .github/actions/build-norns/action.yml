@@ -54,26 +54,39 @@ runs:
           set -o pipefail
           trap 'STEP_RESULT=1' ERR
 
+          step_report() {
+            if [ $? = 0 ]; then
+              echo "- ✅ $1 " >> $GITHUB_STEP_SUMMARY;
+            else
+              echo "- ❌ $1" >> $GITHUB_STEP_SUMMARY;
+            fi
+          }
+
           echo "### Steps run inside container:" >> $GITHUB_STEP_SUMMARY
           
-          echo "::group::Configure and build in release mode"
-          ./waf configure --release && ./waf build --release
-          if [ $? = 0 ]; then echo "- ✅ Release build" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Release build" >> $GITHUB_STEP_SUMMARY; fi
+          echo "::group::Configure with release flag"
+          ./waf configure --release
+          step_report "Configure"
+          echo "::endgroup::"
+
+          echo "::group::Build with release flag"
+          ./waf build --release
+          step_report "Build"
           echo "::endgroup::"
 
           echo "::group::Run C/C++ tests"
-          ./test.sh || test_result=$?
-          if [ $? = 0 ]; then echo "- ✅ C/C++ tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ C/C++ tests" >> $GITHUB_STEP_SUMMARY; fi
+          ./test.sh
+          step_report "Run C/C++ tests"
           echo "::endgroup::"
 
           echo "::group::Run Lua tests"
           ./test-lua.sh
-          if [ $? = 0 ]; then echo "- ✅ Lua tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Lua tests" >> $GITHUB_STEP_SUMMARY; fi
+          step_report "Run Lua tests"
           echo "::endgroup::"
 
           echo "::group::Dry-run update package"
           ./update/test-update.sh
-          if [ $? = 0 ]; then echo "- ✅ Update package tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Update package tests" >> $GITHUB_STEP_SUMMARY; fi
+          step_report "Run update package tests"
           echo "::endgroup::"
 
           exit $STEP_RESULT
