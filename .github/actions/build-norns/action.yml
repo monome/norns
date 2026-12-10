@@ -51,24 +51,30 @@ runs:
         env:
           GITHUB_STEP_SUMMARY
         runCmd: |
+          set -o pipefail
+          trap 'STEP_RESULT=1' ERR
+
           echo "### Steps run inside container:" >> $GITHUB_STEP_SUMMARY
           
           echo "::group::Configure and build in release mode"
-          ./waf configure --release && ./waf build --release \
-            && echo "- ✅ Release build" >> $GITHUB_STEP_SUMMARY || echo "- ❌ Release build" >> $GITHUB_STEP_SUMMARY
+          ./waf configure --release && ./waf build --release
+          if [ $? = 0 ]; then echo "- ✅ Release build" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Release build" >> $GITHUB_STEP_SUMMARY; fi
           echo "::endgroup::"
 
           echo "::group::Run C/C++ tests"
-          ./test.sh \
-            && echo "- ✅ C/C++ tests" >> $GITHUB_STEP_SUMMARY || echo "- ❌ C/C++ tests" >> $GITHUB_STEP_SUMMARY
+          ./test.sh || test_result=$?
+          if [ $? = 0 ]; then echo "- ✅ C/C++ tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ C/C++ tests" >> $GITHUB_STEP_SUMMARY; fi
           echo "::endgroup::"
 
           echo "::group::Run Lua tests"
-          ./test-lua.sh \
-            && echo "- ✅ Lua tests" >> $GITHUB_STEP_SUMMARY || echo "- ❌ Lua tests" >> $GITHUB_STEP_SUMMARY
+          ./test-lua.sh
+          if [ $? = 0 ]; then echo "- ✅ Lua tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Lua tests" >> $GITHUB_STEP_SUMMARY; fi
           echo "::endgroup::"
 
           echo "::group::Dry-run update package"
-          ./update/test-update.sh \
-            && echo "- ✅ Update package tests" >> $GITHUB_STEP_SUMMARY || echo "- ❌ Update package tests" >> $GITHUB_STEP_SUMMARY
+          ./update/test-update.sh
+          if [ $? = 0 ]; then echo "- ✅ Update package tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Update package tests" >> $GITHUB_STEP_SUMMARY; fi
           echo "::endgroup::"
+
+          exit STEP_RESULT
+
