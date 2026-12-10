@@ -1,5 +1,5 @@
-name: 'Build norns'
-description: 'Build norns in a dev container'
+name: 'Build + test'
+description: 'Build and test norns in a dev container'
 inputs:
   GITHUB_TOKEN:
     description: 'GitHub token for GHCR access'
@@ -47,5 +47,24 @@ runs:
         configFile: ./.devcontainer/${{ inputs.DEBIAN_DIST_NAME }}-${{ env.PLATFORM_TAG }}/devcontainer.json
         push: filter
         refFilterForPush: refs/heads/main
-        runCmd: ./waf configure --release && ./waf build --release && sh ./test.sh
         inheritEnv: true
+        env:
+          GITHUB_STEP_SUMMARY
+        runCmd: |
+          echo "### Steps run inside container:" >> $GITHUB_STEP_SUMMARY
+          
+          echo "::group::1. Configure and build in release mode"
+          ./waf configure --release && ./waf build --release && echo "- ✅ Release build" >> $GITHUB_STEP_SUMMARY
+          echo "::endgroup::"
+
+          echo "::group::2. Run C/C++ tests"
+          ./test.sh && echo "- ✅ C/C++ tests" >> $GITHUB_STEP_SUMMARY
+          echo "::endgroup::"
+
+          echo "::group::3. Run Lua tests"
+          ./test-lua.sh && echo "- ✅ Lua tests" >> $GITHUB_STEP_SUMMARY
+          echo "::endgroup::"
+
+          echo "::group::4. Dry-run update package"
+          ./update/test-update.sh && echo "- ✅ Update package tests" >> $GITHUB_STEP_SUMMARY
+          echo "::endgroup::"
