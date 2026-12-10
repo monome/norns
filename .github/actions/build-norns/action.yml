@@ -76,5 +76,5 @@ runs:
           if [ $? = 0 ]; then echo "- ✅ Update package tests" >> $GITHUB_STEP_SUMMARY; else echo "- ❌ Update package tests" >> $GITHUB_STEP_SUMMARY; fi
           echo "::endgroup::"
 
-          exit STEP_RESULT
+          exit $STEP_RESULT
 
