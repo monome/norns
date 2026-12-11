@@ -96,6 +96,33 @@ def configure(conf):
         lib='atomic',
         uselib_store='ATOMIC')
 
+    is_arm64 = conf.check_cc(
+        fragment='''
+        #if !defined(__aarch64__) && !defined(_M_ARM64)
+        #error Not ARM64
+        #endif
+        int main() { return 0; }
+        ''',
+        msg='Checking for ARM64 architecture',
+        mandatory=False
+    )
+
+    is_arm32 = conf.check_cc(
+        fragment='''
+        #if !defined(__arm__) && !defined(_M_ARM)
+        #error Not ARM32
+        #endif
+        int main() { return 0; }
+        ''',
+        msg='Checking for ARM32 architecture',
+        mandatory=False
+    )
+
+    if is_arm64:
+        conf.env.TARGET_ARCH = 'arm64'
+    elif is_arm32:
+        conf.env.TARGET_ARCH = 'arm32'
+
     if conf.options.desktop:
         conf.check_cfg(package='sdl2', args=['--cflags', '--libs'])
         conf.define('NORNS_DESKTOP', True)
