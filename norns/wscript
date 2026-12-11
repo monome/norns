@@ -155,24 +155,26 @@ def build(bld):
     if bld.env.NORNS_DEBUG:
         norns_cxxflags += ['-g']
 
-    if(bld.env.DEST_CPU == "armhf" or bld.env.DEST_CPU == "armv7l"): # armhf (all)
+    if(bld.env.DEST_CPU == "arm" or bld.env.DEST_CPU == "armhf" or bld.env.DEST_CPU == "armv7l"): # armv7 32-bit
         norns_cxxflags += [
             '-mfpu=neon',
-      ]
+        ]
+        if bld.env.NORNS_RELEASE:
+            norns_cxxflags += [
+                '-mfpu=neon-fp-armv8',
+                '-mfloat-abi=hard',
+                '-mcpu=cortex-a53',
+                '-mtune=cortex-a53',
+            ]
 
-    if (bld.env.DEST_CPU == "armhf" or bld.env.DEST_CPU == "armv7l") and bld.env.NORNS_RELEASE: # armhf (release)
+    if (bld.env.DEST_CPU == "arm64" or bld.env.DEST_CPU == "aarch64"): # armv8 64-bit
         norns_cxxflags += [
-            '-mfpu=neon-fp-armv8',
-            '-mfloat-abi=hard',
-            '-mcpu=cortex-a53',
-            '-mtune=cortex-a53',
-      ]
-
-    if (bld.env.DEST_CPU == "arm64" or bld.env.DEST_CPU == "aarch64") and bld.env.NORNS_RELEASE: # armv8 64-bit (release)
-        norns_cxxflags += [
-            '-mcpu=cortex-a53',
-            '-mtune=cortex-a53',
-      ]
+        ]
+        if bld.env.NORNS_RELEASE: 
+            norns_cxxflags += [
+                '-mcpu=cortex-a53',
+                '-mtune=cortex-a53',
+        ]
 
     if bld.env.NORNS_RELEASE:
         norns_cxxflags += [
