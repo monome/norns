@@ -55,11 +55,12 @@ fail() {
 
 # @description write a step name and a mark to PROGRESS_FILE. the watching
 #   norns shows the name and treats a changed mark as proof of progress.
+#   the file is replaced whole, so a reader never sees it part written.
 # @arg $1 string progress text
 # @arg $2 int mark, counted up by the heartbeat
 # @exitcode 0 always, write errors are swallowed
 write_progress() {
-	printf '%s\n%s\n' "$1" "$2" 2>/dev/null > "$PROGRESS_FILE" || true
+	{ printf '%s\n%s\n' "$1" "$2" > "$PROGRESS_FILE.new" && mv -f "$PROGRESS_FILE.new" "$PROGRESS_FILE"; } 2>/dev/null || true
 }
 
 # @description stop the heartbeat started for the previous step, if any.
