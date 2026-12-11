@@ -1,5 +1,5 @@
-name: 'Build norns'
-description: 'Build norns in a dev container'
+name: 'Build + test'
+description: 'Build and test norns in a dev container'
 inputs:
   GITHUB_TOKEN:
     description: 'GitHub token for GHCR access'
@@ -23,9 +23,9 @@ runs:
         username: ${{ github.repository_owner }}
         password: ${{ inputs.GITHUB_TOKEN }}
     - name: Set up QEMU for multi-architecture builds
-      uses: docker/setup-qemu-action@v3
+      uses: docker/setup-qemu-action@v4
     - name: Setup Docker buildx for multi-architecture builds
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@v4
       with:
         use: true
     - name: Create clean platform tag
@@ -47,5 +47,47 @@ runs:
         configFile: ./.devcontainer/${{ inputs.DEBIAN_DIST_NAME }}-${{ env.PLATFORM_TAG }}/devcontainer.json
         push: filter
         refFilterForPush: refs/heads/main
-        runCmd: ./waf configure --release && ./waf build --release && sh ./test.sh
         inheritEnv: true
+        env:
+          GITHUB_STEP_SUMMARY
+        runCmd: |
+          set -o pipefail
+          trap 'STEP_RESULT=1' ERR
+
+          step_report() {
+            if [ $? = 0 ]; then
+              echo "- ✅ $1 " >> $GITHUB_STEP_SUMMARY;
+            else
+              echo "- ❌ $1" >> $GITHUB_STEP_SUMMARY;
+            fi
+          }
+
+          echo "### Steps run inside container:" >> $GITHUB_STEP_SUMMARY
+          
+          echo "::group::Configure with release flag"
+          ./waf configure --release
+          step_report "Configure"
+          echo "::endgroup::"
+
+          echo "::group::Build with release flag"
+          ./waf build --release
+          step_report "Build"
+          echo "::endgroup::"
+
+          echo "::group::Run C/C++ tests"
+          ./test.sh
+          step_report "Run C/C++ tests"
+          echo "::endgroup::"
+
+          echo "::group::Run Lua tests"
+          ./test-lua.sh
+          step_report "Run Lua tests"
+          echo "::endgroup::"
+
+          echo "::group::Dry-run update package"
+          ./update/test-update.sh
+          step_report "Run update package tests"
+          echo "::endgroup::"
+
+          exit $STEP_RESULT
+

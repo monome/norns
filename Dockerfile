@@ -75,6 +75,7 @@ RUN apt-get update -yq && apt-get install -y \
     libfftw3-dev \
     libjack-dev \
     liblo-dev \
+    lua5.3 \
     liblua5.3-dev \
     libnanomsg-dev \
     libncurses5-dev \

@@ -1,4 +1,4 @@
-name: verify
+name: ci
 
 on:
   push:
@@ -8,30 +8,33 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-test-cpp:
+  build-test:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04-arm
-            distro: bullseye
+          - distro: bullseye
             platform: linux/arm/v7
-            experimental: false
-          - runner: ubuntu-24.04-arm
-            distro: trixie
+            status: stable
+            runner: ubuntu-24.04-arm
+          - distro: trixie
             platform: linux/arm/v7
-            experimental: true
-          - runner: ubuntu-24.04-arm
-            distro: trixie
+            status: experimental
+            runner: ubuntu-24.04-arm
+          - distro: trixie
             platform: linux/arm64
-            experimental: true
-    continue-on-error: ${{ matrix.experimental }}
+            status: experimental
+            runner: ubuntu-24.04-arm
+    continue-on-error: ${{ matrix.status == 'experimental' }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - id: checkout
+        name: Checkout source and submodules
+        uses: actions/checkout@v7
         with:
           submodules: recursive
       - id: build
+        name: Build and test norns
         uses: ./.github/actions/build-norns
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,27 +84,9 @@ jobs:
             echo "✅ clang-format check - all C/C++ code is properly formatted"
           fi
 
-  test-lua:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: install lua
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y lua5.3
-      - name: run lua tests
-        run: ./test-lua.sh
-
-  test-update:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: run update.sh dry-run tests
-        run: bash update/test-update.sh
-
   ci-required:
     if: always()
-    needs: [ build-and-test-cpp, lint-lua, clang-format-check, test-lua, test-update ]
+    needs: [ build-test, lint-lua, clang-format-check ]
     runs-on: ubuntu-latest
     steps:
       - name: Check all required jobs
