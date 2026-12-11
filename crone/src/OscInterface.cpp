@@ -14,6 +14,7 @@
 #include "Commands.h"
 #include "OscInterface.h"
 #include "crone.h"
+#include "log.h"
 #include "oracle.h"
 
 using namespace crone;
@@ -66,13 +67,13 @@ void OscInterface::addServerMethods() {
     addServerMethod("/hello", "", [](lo_arg **argv, int argc) {
         (void)argv;
         (void)argc;
-        std::cout << "hello" << std::endl;
+        norns_log(stdout, "hello\n");
     });
 
     addServerMethod("/goodbye", "", [](lo_arg **argv, int argc) {
         (void)argv;
         (void)argc;
-        std::cout << "goodbye" << std::endl;
+        norns_log(stdout, "goodbye\n");
         OscInterface::quitFlag = true;
     });
 
@@ -641,7 +642,7 @@ void OscInterface::addServerMethods() {
         float preserve = 0.f;
         float mix = 1.f;
         if (argc < 1) {
-            std::cerr << "/softcut/buffer/read_mono requires at least one argument (file path)" << std::endl;
+            norns_log(stderr, "/softcut/buffer/read_mono requires at least one argument (file path)\n");
             return;
         }
         if (argc > 1) {
@@ -677,7 +678,7 @@ void OscInterface::addServerMethods() {
         float preserve = 0.f;
         float mix = 1.f;
         if (argc < 1) {
-            std::cerr << "/softcut/buffer/read_stereo requires at least one argument (file path)" << std::endl;
+            norns_log(stderr, "/softcut/buffer/read_stereo requires at least one argument (file path)\n");
             return;
         }
         if (argc > 1) {
@@ -705,7 +706,7 @@ void OscInterface::addServerMethods() {
         float dur = -1.f;
         int chan = 0;
         if (argc < 1) {
-            std::cerr << "/softcut/buffer/write_mono requires at least one argument (file path)" << std::endl;
+            norns_log(stderr, "/softcut/buffer/write_mono requires at least one argument (file path)\n");
             return;
         }
         if (argc > 1) {
@@ -726,7 +727,7 @@ void OscInterface::addServerMethods() {
         float start = 0.f;
         float dur = -1.f;
         if (argc < 1) {
-            std::cerr << "/softcut/buffer/write_stereo requires at least one argument (file path)" << std::endl;
+            norns_log(stderr, "/softcut/buffer/write_stereo requires at least one argument (file path)\n");
             return;
         }
         if (argc > 1) {
@@ -1012,4 +1013,8 @@ void OscInterface::printServerMethods() {
 }
 
 void OscInterface::deinit() {
+    if (st != nullptr) {
+        lo_server_thread_free(st);
+        st = nullptr;
+    }
 }

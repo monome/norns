@@ -35,9 +35,14 @@ class Poll {
         cb = std::move(c);
     }
 
-    void start() {
+    // false after shutdown
+    bool start() {
         assert(this->cb && "Poll callback must be set before starting");
-        stop(); // ensure any existing thread is stopped safely
+        std::lock_guard<std::mutex> lock(lifecycleMutex);
+        if (isShutdown) {
+            return false;
+        }
+        stopThread(); // ensure any existing thread is stopped safely
 
         shouldStop = false;
         th = std::thread([this] {
@@ -51,9 +56,26 @@ class Poll {
                 });
             }
         });
+        return true;
     }
 
     void stop() {
+        std::lock_guard<std::mutex> lock(lifecycleMutex);
+        stopThread();
+    }
+
+    void shutdown() {
+        std::lock_guard<std::mutex> lock(lifecycleMutex);
+        isShutdown = true;
+        stopThread();
+    }
+
+    void setPeriod(int ms) {
+        period = ms;
+    }
+
+  private:
+    void stopThread() {
         if (th.joinable()) {
             {
                 std::lock_guard<std::mutex> lock(mtx);
@@ -64,11 +86,8 @@ class Poll {
         }
     }
 
-    void setPeriod(int ms) {
-        period = ms;
-    }
-
-  private:
+    std::mutex lifecycleMutex;
+    bool isShutdown = false;
     Callback cb;
     std::atomic<int> period{50};
     std::atomic<bool> shouldStop{true};

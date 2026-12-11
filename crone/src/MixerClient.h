@@ -41,6 +41,9 @@ class MixerClient : public Client<6, 6> {
 
   public:
     MixerClient();
+    void stopDisk();
+    // close disk streams after the jack callback has stopped
+    void finishDisk();
     /// FIXME: the "commands" structure shouldn't really be necessary.
     /// should be able to refactor most/all parameters for atomic access.
     // called from audio thread
