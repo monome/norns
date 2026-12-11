@@ -155,7 +155,7 @@ def build(bld):
     if bld.env.NORNS_DEBUG:
         norns_cxxflags += ['-g']
 
-    if(bld.env.DEST_CPU == "arm" or bld.env.DEST_CPU == "armhf" or bld.env.DEST_CPU == "armv7l"): # armv7 32-bit
+    if bld.env.TARGET_ARCH == "arm32":
         norns_cxxflags += [
             '-mfpu=neon',
         ]
@@ -167,7 +167,7 @@ def build(bld):
                 '-mtune=cortex-a53',
             ]
 
-    if (bld.env.DEST_CPU == "arm64" or bld.env.DEST_CPU == "aarch64"): # armv8 64-bit
+    if bld.env.TARGET_ARCH == "arm64":
         norns_cxxflags += [
         ]
         if bld.env.NORNS_RELEASE: 
