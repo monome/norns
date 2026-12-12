@@ -19,21 +19,54 @@ mkdir -p $BUILD_ROOT
 trap 'rm -rf "$BUILD_ROOT"' EXIT
 
 prepare_build_folder() {
-    mkdir -p "${BUILD_ROOT:?}/${1:?}"
-    pushd "${BUILD_ROOT:?}/${1:?}"
+    { set +x; } 2>/dev/null
+    local folderpath="${BUILD_ROOT:?}/${1:?}"
+    set -x
+    mkdir -p $folderpath
+    pushd $folderpath
 }
 
 cleanup_build_folder() {
+    { set +x; } 2>/dev/null
+    local folderpath="${BUILD_ROOT:?}/${1:?}"
+    set -x
     popd
-    rm -rf "${BUILD_ROOT:?}/${1:?}"
+    rm -rf $folderpath
     ldconfig
 }
 
+download() {
+    { set +x; } 2>/dev/null
+    local url="$1"
+    local output_file="$2"
+    local curl_args=(
+        --silent --show-error        # disable progress bar
+        -L                           # follow redirects
+        -4                           # GitHub appears to have intermittent IPv6 routing problems, so force IPv4
+        --retry-all-errors           # retry network connection errors, not just response errors
+        --retry 15 --retry-delay 2
+        -o $output_file
+        $url
+    )
+    set -x
+    curl "${curl_args[@]}"
+}
+
+clone_repo_branch() {
+    { set +x; } 2>/dev/null
+    local repo_url="$1"
+    local branch="$2"
+    set -x
+    git clone --depth=1 --recursive --branch $branch $repo_url
+}
+
+set -x
+
 # Install libmonome
 prepare_build_folder "libmonome"
-wget https://github.com/monome/libmonome/archive/v$LIBMONOME_VERSION.tar.gz -O libmonome.tar.gz
+download https://github.com/monome/libmonome/archive/v${LIBMONOME_VERSION}.tar.gz libmonome.tar.gz
 tar -xvzf libmonome.tar.gz
-cd libmonome-$LIBMONOME_VERSION
+cd libmonome-${LIBMONOME_VERSION}
 ./waf configure
 ./waf 
 ./waf install
@@ -41,9 +74,9 @@ cleanup_build_folder "libmonome"
 
 # Install libgpiod
 prepare_build_folder "libgpiod"
-wget https://mirrors.edge.kernel.org/pub/software/libs/libgpiod/libgpiod-$LIBGPIOD_VERSION.tar.xz
-tar -xvf ./libgpiod-$LIBGPIOD_VERSION.tar.xz
-cd ./libgpiod-$LIBGPIOD_VERSION/ 
+download https://cdn.kernel.org/pub/software/libs/libgpiod/libgpiod-${LIBGPIOD_VERSION}.tar.xz libgpiod.tar.xz
+tar -xvf libgpiod.tar.xz
+cd libgpiod-${LIBGPIOD_VERSION}
 ./configure --enable-tools
 make 
 make install
@@ -51,10 +84,10 @@ cleanup_build_folder "libgpiod"
 
 # Install Supercollider and plugins
 prepare_build_folder "supercollider"
-wget https://github.com/supercollider/supercollider/releases/download/Version-$SUPERCOLLIDER_VERSION/SuperCollider-$SUPERCOLLIDER_VERSION-Source.tar.bz2 -O sc.tar.bz2
-git clone --depth=1 --recursive --branch Version-$SUPERCOLLIDER_PLUGINS_VERSION https://github.com/supercollider/sc3-plugins.git
+download https://github.com/supercollider/supercollider/releases/download/Version-${SUPERCOLLIDER_VERSION}/SuperCollider-${SUPERCOLLIDER_VERSION}-Source.tar.bz2 sc.tar.bz2
+clone_repo_branch https://github.com/supercollider/sc3-plugins.git Version-${SUPERCOLLIDER_PLUGINS_VERSION}
 tar xvf sc.tar.bz2
-cd SuperCollider-$SUPERCOLLIDER_VERSION-Source
+cd SuperCollider-${SUPERCOLLIDER_VERSION}-Source
 mkdir -p build
 cd build
 cmake \
@@ -77,7 +110,7 @@ cd ../../sc3-plugins
 mkdir -p build 
 cd build
 cmake \
-    -DSC_PATH=../../SuperCollider-$SUPERCOLLIDER_VERSION-Source \
+    -DSC_PATH=../../SuperCollider-${SUPERCOLLIDER_VERSION}-Source \
     -DNATIVE=OFF \
     ..
 cmake --build . --config Release -- -j1
@@ -86,7 +119,7 @@ cleanup_build_folder "supercollider"
 
 # Install nng
 prepare_build_folder "nng"
-git clone --depth=1 --recursive --branch v$NNG_VERSION https://github.com/nanomsg/nng.git
+clone_repo_branch https://github.com/nanomsg/nng.git v${NNG_VERSION}
 cd nng
 mkdir -p build
 cd build
