@@ -8,6 +8,33 @@
 
 set -euo pipefail
 
-useradd --create-home we
-usermod -aG sudo we
-echo 'we:sleep' | chpasswd
+username=we
+password=sleep
+groups=(
+    adm
+    dialout
+    cdrom
+    sudo
+    audio
+    video
+    plugdev
+    games
+    users
+    input
+    render
+    netdev
+    spi
+    i2c
+    gpio
+)
+
+set -x
+
+# ensure all system groups exist
+for g in "${groups[@]}"; do
+    groupadd -fr ${g}
+done
+
+useradd --create-home ${username}
+usermod -aG $(IFS=, ; echo "${groups[*]}") ${username}
+echo "${username}:${password}" | chpasswd
