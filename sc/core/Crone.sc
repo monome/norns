@@ -57,8 +57,7 @@ Crone {
 			Server.scsynth;
 			server = Server.local;
 			serverPort = server.addr.port;
-			// doesn't work on supernova - "invallid argument" - too big?
-			// server.options.memSize = 2**16;
+			server.options.memSize = 2**16; // 64 MB
 			server.latency = 0.05;
 			server.waitForBoot {
 				Crone.finishBoot;
