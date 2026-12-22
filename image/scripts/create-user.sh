@@ -8,8 +8,8 @@
 
 set -euo pipefail
 
-username=we
-password=sleep
+username="we"
+password="sleep"
 groups=(
     adm
     dialout
@@ -32,9 +32,9 @@ set -x
 
 # ensure all system groups exist
 for g in "${groups[@]}"; do
-    groupadd -fr ${g}
+    groupadd -fr "${g}"
 done
 
 useradd --create-home ${username}
-usermod -aG $(IFS=, ; echo "${groups[*]}") ${username}
+usermod -aG "$(IFS=, ; echo "${groups[*]}")" ${username}
 echo "${username}:${password}" | chpasswd

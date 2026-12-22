@@ -68,5 +68,5 @@ packages_no_install_recommends=(
 set -x
 
 apt-get update -yq
-apt-get install -y ${packages[@]}
-apt-get install --no-install-recommends -y ${packages_no_install_recommends[@]}
+apt-get install -y "${packages[@]}"
+apt-get install --no-install-recommends -y "${packages_no_install_recommends[@]}"

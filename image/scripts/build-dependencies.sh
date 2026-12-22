@@ -15,15 +15,15 @@ SUPERCOLLIDER_PLUGINS_VERSION=3.13.0
 NNG_VERSION=1.11
 
 BUILD_ROOT=$(mktemp -d)/norns-dependencies-build
-mkdir -p $BUILD_ROOT
+mkdir -p "$BUILD_ROOT"
 trap 'rm -rf "$BUILD_ROOT"' EXIT
 
 prepare_build_folder() {
     { set +x; } 2>/dev/null
     local folderpath="${BUILD_ROOT:?}/${1:?}"
     set -x
-    mkdir -p $folderpath
-    pushd $folderpath
+    mkdir -p "$folderpath"
+    pushd "$folderpath"
 }
 
 cleanup_build_folder() {
@@ -31,7 +31,7 @@ cleanup_build_folder() {
     local folderpath="${BUILD_ROOT:?}/${1:?}"
     set -x
     popd
-    rm -rf $folderpath
+    rm -rf "$folderpath"
     ldconfig
 }
 
@@ -45,8 +45,8 @@ download() {
         -4                           # GitHub appears to have intermittent IPv6 routing problems, so force IPv4
         --retry-all-errors           # retry network connection errors, not just response errors
         --retry 15 --retry-delay 2
-        -o $output_file
-        $url
+        -o "$output_file"
+        "$url"
     )
     set -x
     curl "${curl_args[@]}"
@@ -57,7 +57,7 @@ clone_repo_branch() {
     local repo_url="$1"
     local branch="$2"
     set -x
-    git clone --depth=1 --recursive --branch $branch $repo_url
+    git clone --depth=1 --recursive --branch "$branch" "$repo_url"
 }
 
 set -x
