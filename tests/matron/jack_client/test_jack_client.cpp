@@ -27,7 +27,17 @@ static void set_sr(double sr) {
     jack_sample_rate = sr;
 }
 
+struct client_t {
+    client_t() {
+        REQUIRE(jack_client_init() == 0);
+    }
+    ~client_t() {
+        jack_client_deinit();
+    }
+};
+
 TEST_CASE("jack_client: time progresses forward without wrap") {
+    client_t client;
     jack_client_test_reset_time_state();
     set_sr(48000.0);
 
@@ -42,6 +52,7 @@ TEST_CASE("jack_client: time progresses forward without wrap") {
 }
 
 TEST_CASE("jack_client: time wrap produces correct 64-bit time") {
+    client_t client;
     // seed jack client state to pre-wrap value so signed delta sees a small change
     jack_client_test_set_time_state(0xFFFFFFF0u); // 2^32 - 16
     set_sr(48000.0);
@@ -61,6 +72,7 @@ TEST_CASE("jack_client: time wrap produces correct 64-bit time") {
 }
 
 TEST_CASE("jack_client: time is monotonic with out-of-order frames") {
+    client_t client;
     jack_client_test_reset_time_state();
     set_sr(48000.0);
 
@@ -77,6 +89,7 @@ TEST_CASE("jack_client: time is monotonic with out-of-order frames") {
 }
 
 TEST_CASE("jack_client: time is monotonic across threads during wrap") {
+    client_t client;
     jack_client_test_reset_time_state();
     set_sr(48000.0);
 

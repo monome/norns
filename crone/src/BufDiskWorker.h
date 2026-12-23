@@ -89,6 +89,11 @@ class BufDiskWorker {
     // initialize with sample rate
     static void init(int sr);
 
+    static void stop();
+
+    // finish queued disk work. new requests remain blocked
+    static void shutdown();
+
     // register a buffer to manage.
     // returns index to be used in work requests
     static int registerBuffer(float *data, size_t frames);

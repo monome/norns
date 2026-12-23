@@ -16,6 +16,7 @@
 
 #include "MixerClient.h"
 #include "SoftcutClient.h"
+#include "log.h"
 
 // FIXME: didn't realize that liblo has a perfectly ok-looking cpp interface already. this could be cleaner.
 // having a custom method wrapper is probably fine, easier to refactor if we move to different IPC.
@@ -52,7 +53,7 @@ class OscInterface {
   private:
     typedef void (*Handler)(lo_arg **argv, int argc);
     static void handleLoError(int num, const char *m, const char *path) {
-        std::cerr << "liblo error: " << num << "; " << m << "; " << path << std::endl;
+        norns_log(stderr, "liblo error: %d; %s; %s\n", num, m, path);
     }
 
     static void addServerMethod(const char *path, const char *format, Handler handler);

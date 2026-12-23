@@ -24,7 +24,7 @@ end
 -- @treturn table
 util.scandir = function(directory)
   local i, t = 0, {}
-  local text = _norns.execute('ls -pL --group-directories-first "'..directory..'"')
+  local text = assert(_norns.execute('ls -pL --group-directories-first "'..directory..'"'))
     for filename in text:gmatch("[^\r\n]+") do
     i = i + 1
     t[i] = filename
@@ -75,7 +75,7 @@ end
 -- @param raw raw output (omit for scrubbed)
 -- @return output
 util.os_capture = function(cmd, raw)
-  local s = _norns.execute(cmd)
+  local s = assert(_norns.execute(cmd))
   if raw then return s end
   s = string.gsub(s, '^%s+', '')
   s = string.gsub(s, '%s+$', '')

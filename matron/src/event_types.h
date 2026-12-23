@@ -346,7 +346,9 @@ struct event_system_cmd {
     struct event_common common;
     char *capture;
     int cb_ref;
-}; // +8
+    size_t size;
+    int error;
+}; // +16
 
 struct event_system_cmd_done {
     struct event_common common;

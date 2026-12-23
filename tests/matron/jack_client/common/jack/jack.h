@@ -37,6 +37,7 @@ const char **jack_port_get_all_connections(jack_client_t *client, const jack_por
 int jack_connect(jack_client_t *client, const char *source_port, const char *destination_port);
 int jack_disconnect(jack_client_t *client, const char *source_port, const char *destination_port);
 void jack_free(void *ptr);
+int jack_port_name_size(void);
 
 // current frame time, defined in the test file
 jack_nframes_t jack_frame_time(jack_client_t *client);

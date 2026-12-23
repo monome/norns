@@ -11,10 +11,12 @@
 
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <sndfile.hh>
 #include <utility>
 
 #include "BufDiskWorker.h"
+#include "log.h"
 
 using namespace crone;
 
@@ -43,9 +45,10 @@ int BufDiskWorker::registerBuffer(float *data, size_t frames) {
 }
 
 void BufDiskWorker::requestJob(BufDiskWorker::Job &job) {
-    qMut.lock();
+    std::unique_lock<std::mutex> lock(qMut);
+    qCv.wait(lock, [] { return !shouldQuit; });
     jobQ.push(job);
-    qMut.unlock();
+    lock.unlock();
     qCv.notify_one();
 }
 
@@ -96,11 +99,14 @@ void BufDiskWorker::requestRender(size_t idx, float start, float dur, int sample
 }
 
 void BufDiskWorker::workLoop() {
-    while (!shouldQuit) {
+    for (;;) {
         Job job;
         {
             std::unique_lock<std::mutex> lock(qMut);
-            qCv.wait(lock, [] { return !jobQ.empty(); });
+            qCv.wait(lock, [] { return shouldQuit || !jobQ.empty(); });
+            if (jobQ.empty()) {
+                return;
+            }
             job = jobQ.front();
             jobQ.pop();
             lock.unlock();
@@ -146,8 +152,25 @@ void BufDiskWorker::init(int sr) {
     sampleRate = sr;
     if (worker == nullptr) {
         worker = std::make_unique<std::thread>(std::thread(BufDiskWorker::workLoop));
-        worker->detach();
+        std::atexit(shutdown);
     }
+}
+
+void BufDiskWorker::stop() {
+    {
+        std::lock_guard<std::mutex> lock(qMut);
+        shouldQuit = true;
+    }
+    qCv.notify_all();
+}
+
+void BufDiskWorker::shutdown() {
+    stop();
+    if (worker == nullptr) {
+        return;
+    }
+    worker->join();
+    worker.reset();
 }
 
 int BufDiskWorker::secToFrame(float seconds) {
@@ -317,7 +340,7 @@ void BufDiskWorker::readBufferMono(const std::string &path, BufDesc &buf,
     SndfileHandle file(path);
 
     if (file.frames() < 1) {
-        std::cerr << "readBufferMono(): empty / missing file: " << path << std::endl;
+        norns_log(stderr, "readBufferMono(): empty / missing file: %s\n", path.c_str());
         return;
     }
 
@@ -344,12 +367,12 @@ void BufDiskWorker::readBufferMono(const std::string &path, BufDesc &buf,
     auto *ioBuf = new float[numSrcChan * ioBufFrames];
     size_t numBlocks = frDur / ioBufFrames;
     size_t rem = frDur - (numBlocks * ioBufFrames);
-    std::cout << "file contains " << file.frames() << " frames" << std::endl;
-    std::cout << "reading " << numBlocks << " blocks and " << rem << " remainder frames..." << std::endl;
+    norns_log(stdout, "file contains %lld frames\n", (long long)file.frames());
+    norns_log(stdout, "reading %zu blocks and %zu remainder frames...\n", numBlocks, rem);
     for (size_t block = 0; block < numBlocks; ++block) {
         int res = file.seek(frSrc, SF_SEEK_SET);
         if (res == -1) {
-            std::cerr << "error seeking to frame: " << frSrc << "; aborting read" << std::endl;
+            norns_log(stderr, "error seeking to frame: %zu; aborting read\n", frSrc);
             goto cleanup;
         }
         file.readf(ioBuf, ioBufFrames);
@@ -363,7 +386,7 @@ void BufDiskWorker::readBufferMono(const std::string &path, BufDesc &buf,
         int res = file.seek(frSrc, SF_SEEK_SET);
 
         if (res == -1) {
-            std::cerr << "error seeking to frame: " << frSrc << "; aborting read" << std::endl;
+            norns_log(stderr, "error seeking to frame: %zu; aborting read\n", frSrc);
             goto cleanup;
         }
         file.read(ioBuf, numSrcChan);
@@ -381,7 +404,7 @@ void BufDiskWorker::readBufferStereo(const std::string &path, BufDesc &buf0, Buf
     SndfileHandle file(path);
 
     if (file.frames() < 1) {
-        std::cerr << "SoftCutClient::readBufferStereo(): empty / missing file: " << path << std::endl;
+        norns_log(stderr, "SoftCutClient::readBufferStereo(): empty / missing file: %s\n", path.c_str());
         return;
     }
 
@@ -404,7 +427,7 @@ void BufDiskWorker::readBufferStereo(const std::string &path, BufDesc &buf0, Buf
 
     auto numSrcChan = file.channels();
     if (numSrcChan < 2) {
-        std::cerr << "SoftCutClient::readBufferStereo(): not enough channels in source; aborting" << std::endl;
+        norns_log(stderr, "SoftCutClient::readBufferStereo(): not enough channels in source; aborting\n");
         return;
     }
 
@@ -416,7 +439,7 @@ void BufDiskWorker::readBufferStereo(const std::string &path, BufDesc &buf0, Buf
     for (size_t block = 0; block < numBlocks; ++block) {
         int res = file.seek(frSrc, SF_SEEK_SET);
         if (res == -1) {
-            std::cerr << "error seeking to frame: " << frSrc << "; aborting read" << std::endl;
+            norns_log(stderr, "error seeking to frame: %zu; aborting read\n", frSrc);
             goto cleanup;
         }
         file.readf(ioBuf, ioBufFrames);
@@ -430,7 +453,7 @@ void BufDiskWorker::readBufferStereo(const std::string &path, BufDesc &buf0, Buf
     for (size_t i = 0; i < rem; ++i) {
         int res = file.seek(frSrc, SF_SEEK_SET);
         if (res == -1) {
-            std::cerr << "error seeking to frame: " << frSrc << "; aborting read" << std::endl;
+            norns_log(stderr, "error seeking to frame: %zu; aborting read\n", frSrc);
             goto cleanup;
         }
         file.read(ioBuf, numSrcChan);
@@ -451,7 +474,7 @@ void BufDiskWorker::writeBufferMono(const std::string &path, BufDesc &buf, float
     SndfileHandle file(path, SFM_WRITE, format, channels, sr);
 
     if (not file) {
-        std::cerr << "BufDiskWorker::writeBufferMono(): cannot open sndfile" << path << " for writing" << std::endl;
+        norns_log(stderr, "BufDiskWorker::writeBufferMono(): cannot open sndfile%s for writing\n", path.c_str());
         return;
     }
 
@@ -478,16 +501,14 @@ void BufDiskWorker::writeBufferMono(const std::string &path, BufDesc &buf, float
         pbuf += ioBufFrames;
         nf += n;
         if (n != ioBufFrames) {
-            std::cerr << "BufDiskWorker::writeBufferMono(): write aborted (disk space?) after " << nf << " frames"
-                      << std::endl;
+            norns_log(stderr, "BufDiskWorker::writeBufferMono(): write aborted (disk space?) after %zu frames\n", nf);
             return;
         }
     }
 
     for (size_t i = 0; i < rem; ++i) {
         if (file.writef(pbuf++, 1) != 1) {
-            std::cerr << "BufDiskWorker::writeBufferMono(): write aborted (disk space?) after " << nf << " frames"
-                      << std::endl;
+            norns_log(stderr, "BufDiskWorker::writeBufferMono(): write aborted (disk space?) after %zu frames\n", nf);
             return;
         }
         ++nf;
@@ -501,7 +522,7 @@ void BufDiskWorker::writeBufferStereo(const std::string &path, BufDesc &buf0, Bu
     SndfileHandle file(path, SFM_WRITE, format, channels, sr);
 
     if (not file) {
-        std::cerr << "ERROR: cannot open sndfile" << path << " for writing" << std::endl;
+        norns_log(stderr, "ERROR: cannot open sndfile%s for writing\n", path.c_str());
         return;
     }
 
@@ -535,8 +556,7 @@ void BufDiskWorker::writeBufferStereo(const std::string &path, BufDesc &buf0, Bu
         size_t n = file.writef(ioBuf, ioBufFrames);
         nf += n;
         if (n != ioBufFrames) {
-            std::cerr << "BufDiskWorker::writeBufferStereo(): write aborted (disk space?) after " << nf << " frames"
-                      << std::endl;
+            norns_log(stderr, "BufDiskWorker::writeBufferStereo(): write aborted (disk space?) after %zu frames\n", nf);
             goto cleanup;
         }
         frSrc += ioBufFrames;
@@ -546,8 +566,7 @@ void BufDiskWorker::writeBufferStereo(const std::string &path, BufDesc &buf0, Bu
         ioBuf[0] = *(buf0.data + frSrc);
         ioBuf[1] = *(buf1.data + frSrc);
         if (file.writef(ioBuf, 1) != 1) {
-            std::cerr << "BufDiskWorker::writeBufferStereo(): write aborted (disk space?) after " << nf << " frames"
-                      << std::endl;
+            norns_log(stderr, "BufDiskWorker::writeBufferStereo(): write aborted (disk space?) after %zu frames\n", nf);
             goto cleanup;
         }
         ++frSrc;

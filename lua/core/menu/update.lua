@@ -326,7 +326,7 @@ m.init = function()
   _menu.redraw()
   start_tick_timer()
 
-  local ping = util.os_capture("ping -c 1 github.com | grep failure")
+  local ping = util.os_capture("ping -c 1 github.com 2>&1 | grep failure")
 
   if ping ~= '' then
     _menu.timer:stop()

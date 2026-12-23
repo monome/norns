@@ -77,3 +77,7 @@ int jack_disconnect(jack_client_t *client, const char *source_port, const char *
 void jack_free(void *ptr) {
     (void)ptr;
 }
+
+int jack_port_name_size(void) {
+    return 32;
+}
