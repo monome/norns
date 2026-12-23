@@ -41,10 +41,14 @@ download() {
     local output_file="$2"
     local curl_args=(
         --silent --show-error        # disable progress bar
+        --fail                       # don't save HTTP failure as output
         -L                           # follow redirects
         -4                           # GitHub appears to have intermittent IPv6 routing problems, so force IPv4
         --retry-all-errors           # retry network connection errors, not just response errors
-        --retry 15 --retry-delay 2
+        --retry 10
+        --retry-delay 2
+        --connect-timeout 30.0
+        --max-time 300.0
         -o "$output_file"
         "$url"
     )
