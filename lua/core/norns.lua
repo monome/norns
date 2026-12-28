@@ -83,12 +83,19 @@ _norns.poll = function(id, value)
 end
 
 -- i/o level callback.
-_norns.vu = function(in1, in2, out1, out2) end
+_norns.vu = function(in1, in2, out1, out2, eng1, eng2, mon1, mon2, cut1, cut2, tape1, tape2)
+  audio.vu(in1, in2, out1, out2, eng1, eng2, mon1, mon2, cut1, cut2, tape1, tape2)
+end
 -- softcut phase
 _norns.softcut_phase = function(id, value) end
 
 _norns.softcut_render = function(ch, start, sec_per_sample, samples) end
 _norns.softcut_position = function(i,pos) end
+
+-- tape callbacks
+_norns.tape_status = function(_play_state, _play_pos_s, _play_len_s, _rec_state, _rec_pos_s, _loop_enabled) end
+_norns.tape_play_file = function(_path) end
+_norns.tape_rec_file = function(_path) end
 
 -- default readings for battery
 norns.battery_percent = 0
@@ -130,7 +137,7 @@ norns.script = require 'core/script'
 norns.state = require 'core/state'
 norns.encoders = require 'core/encoders'
 
-_norns.enc = _norns.adc_rev() and norns.encoders.process or norns.encoders.process_with_accel
+_norns.enc = _norns.adc_rev()==1 and norns.encoders.process or norns.encoders.process_with_accel
 --_norns.enc = norns.encoders.process_with_accel
 
 -- extend paths config table
@@ -175,6 +182,16 @@ else
   norns.version.update = "000000"
 end
 
+local function report_launch_failure(what, on_fail)
+  return function(ok, err)
+    if not ok then
+      print(what .. ": launch failed")
+      if err then print(err) end
+      if on_fail then on_fail(err or "") end
+    end
+  end
+end
+
 --- shutdown
 norns.shutdown = function()
   hook.system_pre_shutdown()
@@ -185,7 +202,7 @@ norns.shutdown = function()
   pcall(cleanup)
   audio.level_dac(0)
   audio.headphone_gain(0)
-  os.execute("sleep 0.5; sudo shutdown now")
+  _norns.system_action("shutdown", report_launch_failure("shutdown"))
 end
 
 --- platform detection
@@ -195,39 +212,25 @@ end
 -- 3 = PI3 (norns shield)
 norns.platform = _norns.platform()
 
---- true if we are running on norns (CM3)
-norns.is_norns = norns.platform == 2
+--- true if we are running on norns (CM3, CM4, CM4S)
+norns.is_norns = _norns.platform_factory()
 
---- true if we are running on norns shield (PI3)
-norns.is_shield = norns.platform == 3
+--- true if we are running on norns shield (PI3, PI4)
+norns.is_shield = _norns.platform_shield()
 
--- Util (system_cmd)
-local system_cmd_q = {}
-local system_cmd_busy = false
-
---- add cmd to queue
+--- run an external command
 -- @tparam string cmd shell command to execute
 -- @tparam ?func callback the callback will be called with the output of the
 -- command after it completes. if the callback is nil, then print the output
 -- instead.
 norns.system_cmd = function(cmd, callback)
-  table.insert(system_cmd_q, {cmd=cmd, callback=callback})
-  if system_cmd_busy == false then
-    system_cmd_busy = true
-    _norns.system_cmd(cmd)
-  end
+  return _norns.system_cmd(cmd, callback or print)
 end
 
--- callback management from c
-_norns.system_cmd_capture = function(cap)
-  if system_cmd_q[1].callback == nil then print(cap)
-  else system_cmd_q[1].callback(cap) end
-  table.remove(system_cmd_q,1)
-  if #system_cmd_q > 0 then
-    _norns.system_cmd(system_cmd_q[1].cmd)
-  else
-    system_cmd_busy = false
-  end
+--- launch the system updater, detached so it survives norns replacing itself
+-- @tparam[opt] func on_fail called with the error if the launch fails
+norns.system_update = function(on_fail)
+  return _norns.system_action("update", report_launch_failure("update", on_fail))
 end
 
 --- find pathnames matching a pattern
@@ -236,11 +239,9 @@ end
 -- @treturn {string,...} a table of matching pathnames
 norns.system_glob = _norns.system_glob
 
--- audio reset
+-- system reset (restart sclang + main as one detached system command)
 _norns.reset = function()
-  os.execute("sudo systemctl restart norns-sclang.service")
-  os.execute("sudo systemctl restart norns-crone.service")
-  os.execute("sudo systemctl restart norns-matron.service")
+  _norns.system_action("reset", report_launch_failure("reset"))
 end
 
 -- restart device
@@ -248,7 +249,6 @@ _norns.restart = function()
   hook.system_pre_shutdown()
   print("RESTARTING")
   norns.script.clear()
-  _norns.free_engine()
   norns.state.clean_shutdown = true
   norns.state.save()
   pcall(cleanup)
@@ -275,5 +275,5 @@ end
 
 -- expand the filesystem after a fresh installation
 norns.expand_filesystem = function()
-  os.execute('sudo raspi-config --expand-rootfs')
+  norns.system_cmd('sudo raspi-config --expand-rootfs')
 end

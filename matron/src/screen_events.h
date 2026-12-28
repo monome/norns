@@ -1,6 +1,10 @@
 #ifndef _SCREEN_EVENTS_H_
 #define _SCREEN_EVENTS_H_
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 extern void screen_events_init();
 
 extern void screen_event_update(void);
@@ -33,6 +37,15 @@ extern void screen_event_close_path(void);
 extern void screen_event_text_extents(const char *s);
 extern void screen_event_export_png(const char *s);
 extern void screen_event_display_png(const char *filename, double x, double y);
+extern void screen_event_display_surface(void *surface, double x, double y);
+extern void screen_event_display_surface_region(void *surface, double left, double top, double width, double height, double x, double y);
+extern void screen_event_surface_free(void *surface);
+extern void screen_event_surface_get_extents(void *surface);
+extern void screen_event_context_free(void *context);
+extern void screen_event_context_new(void *target);
+extern void screen_event_context_get_current(void);
+extern void screen_event_context_set(void *context);
+extern void screen_event_context_set_primary(void);
 extern void screen_event_peek(int x, int y, int w, int h);
 extern void screen_event_poke(int x, int y, int w, int h, unsigned char *buf);
 extern void screen_event_rotate(double r);
@@ -44,5 +57,8 @@ extern void screen_event_brightness(int b);
 extern void screen_event_contrast(int c);
 extern void screen_event_invert(int i);
 
+#ifdef __cplusplus
+}
+#endif
 
 #endif
