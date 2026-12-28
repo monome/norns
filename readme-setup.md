@@ -7,7 +7,7 @@
 these can be installed from the default Debian repositories: 
 
 ```
-sudo apt-get install libevdev-dev liblo-dev libudev-dev libcairo2-dev liblua5.3-dev libavahi-compat-libdnssd-dev libasound2-dev libncurses5-dev libncursesw5-dev libsndfile1-dev libjack-dev libnanomsg-dev
+sudo apt-get install libevdev-dev liblo-dev libudev-dev libcairo2-dev liblua5.3-dev libavahi-compat-libdnssd-dev libasound2-dev libncurses5-dev libncursesw5-dev libsndfile1-dev libjack-dev libnng-dev
 ```
 
 ### other packages / sources
@@ -123,7 +123,11 @@ sudo luarocks install ldoc
 
 to generate the docs:
 
-`ldoc .` in the root norns folder
+```
+ldoc .
+```
+in the root norns folder. it should run without errors or warnings.
 
-To read the documentation, point the browser window with Maiden loaded to [http://norns.local/doc](http://norns.local/doc) (or use IP address if this doesn't work).
+to read the documentation, point the browser window with Maiden loaded to [http://norns.local/doc](http://norns.local/doc) (or use IP address if this doesn't work).
 
+to install the documentation in [the docs website](https://monome.org/docs/) please copy it over manually to [the site's repo](https://github.com/monome/docs/).
