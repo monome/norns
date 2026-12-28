@@ -128,11 +128,10 @@ function keyboard.meta()
 
 function keyboard.process(type,code,value)
   local c = keyboard.codes[code]
-  -- make sure it's a keypress
-  if type ~= 1 then
+  if c == nil then
     return
   end
-  if c == nil then
+  if type ~= 1 then
     return
   end
   screen.ping()
