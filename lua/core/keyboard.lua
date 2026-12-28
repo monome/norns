@@ -131,11 +131,11 @@ function keyboard.meta()
 
 
 function keyboard.process(type,code,value)
-  local c = keyboard.codes[code]
-  if c == nil then
+  if type ~= 1 then
     return
   end
-  if type ~= 1 then
+  local c = keyboard.codes[code]
+  if c == nil then
     return
   end
   screen.ping()
