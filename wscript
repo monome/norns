@@ -45,11 +45,9 @@ def options(opt):
         help='skip test runner self-test validation',
     )
 
-    opt.recurse('maiden-repl')
 
 def configure(conf):
     conf.load('compiler_c compiler_cxx waf_unit_test')
-
     conf.define('VERSION_MAJOR', 0)
     conf.define('VERSION_MINOR', 0)
     conf.define('VERSION_PATCH', 0)
@@ -145,13 +143,9 @@ def configure(conf):
     conf.env.ENABLE_LUA_CJSON = conf.options.enable_lua_cjson
     conf.define('HAVE_LUA_CJSON', conf.options.enable_lua_cjson)
 
-    conf.recurse('maiden-repl')
 
 def build(bld):
-    #bld.recurse('matron')
-    bld.recurse('maiden-repl')
     bld.recurse('ws-wrapper')
-    #bld.recurse('crone')
     bld.recurse('third-party')
     bld.recurse('watcher')
     bld.recurse('norns')
