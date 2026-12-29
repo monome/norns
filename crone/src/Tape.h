@@ -20,6 +20,7 @@
 #include <sndfile.h>
 
 #include "Window.h"
+#include "log.h"
 #include "readerwriterqueue.h"
 
 namespace crone {
@@ -56,6 +57,8 @@ class Tape {
         std::mutex diskMutex;
         // guards lifecycle operations (open/start/stop/join) against races
         std::mutex lifecycleMutex;
+        std::condition_variable lifecycleCv;
+        bool isShuttingDown = false;
         // prevents multiple threads from adding commands to the queue at once
         std::mutex cmdMutex;
         // signals disk thread for data availability and shutdown coordination
@@ -130,19 +133,39 @@ class Tape {
         }
 
         virtual ~SfStream() {
+            shutdown();
+        }
+
+        // close admission and wake disk work after audio processing has stopped
+        void stopDisk() {
             std::lock_guard<std::mutex> lock(lifecycleMutex);
-            hasFile = false;
-            if (th && th->joinable()) {
+            isShuttingDown = true;
+            {
+                std::lock_guard<std::mutex> diskLock(diskMutex);
                 shouldStop = true;
-                cv.notify_one();
+            }
+            cv.notify_all();
+        }
+
+        // join disk work after audio processing has stopped and close the file
+        void shutdown() {
+            stopDisk();
+            std::lock_guard<std::mutex> lock(lifecycleMutex);
+            if (th && th->joinable()) {
                 th->join();
             }
+            if (file != nullptr) {
+                sf_close(file);
+                file = nullptr;
+            }
+            hasFile = false;
         }
 
         virtual void start() {
-            std::lock_guard<std::mutex> lock(lifecycleMutex);
+            std::unique_lock<std::mutex> lock(lifecycleMutex);
+            lifecycleCv.wait(lock, [this] { return !isShuttingDown; });
             if (isRunning) {
-                std::cout << "Tape::SfStream::start(): already running" << std::endl;
+                norns_log(stdout, "Tape::SfStream::start(): already running\n");
                 return;
             }
 
@@ -154,11 +177,12 @@ class Tape {
             }
 
             if (!hasFile) {
-                std::cout << "Tape::SfStream::start(): no file pending; aborting start" << std::endl;
+                norns_log(stdout, "Tape::SfStream::start(): no file pending; aborting start\n");
                 return;
             }
 
-            std::cout << "Tape::SfStream: starting..." << std::endl;
+            prepareStart();
+            norns_log(stdout, "Tape::SfStream: starting...\n");
             shouldStop = false;
 
             // bump command epoch so any pre-existing commands are ignored by consumer
@@ -171,21 +195,21 @@ class Tape {
 
             bool ok = enqueueCmd(Command::Start);
             if (!ok) {
-                std::cout << "Tape::SfStream::start(): command queue full, dropping Start" << std::endl;
+                norns_log(stdout, "Tape::SfStream::start(): command queue full, dropping Start\n");
             }
         }
 
         void pause() {
             bool ok = enqueueCmd(Command::Pause);
             if (!ok) {
-                std::cout << "Tape::SfStream::pause(): command queue full, dropping Pause" << std::endl;
+                norns_log(stdout, "Tape::SfStream::pause(): command queue full, dropping Pause\n");
             }
         }
 
         void resume() {
             bool ok = enqueueCmd(Command::Resume);
             if (!ok) {
-                std::cout << "Tape::SfStream::resume(): command queue full, dropping Resume" << std::endl;
+                norns_log(stdout, "Tape::SfStream::resume(): command queue full, dropping Resume\n");
             }
         }
 
@@ -194,7 +218,7 @@ class Tape {
             // cleanup (thread join) happens when the disk thread exits after the audio thread transitions to Stopped.
             bool ok = enqueueCmd(Command::Stop);
             if (!ok) {
-                std::cout << "Tape::SfStream::stop(): command queue full, dropping Stop" << std::endl;
+                norns_log(stdout, "Tape::SfStream::stop(): command queue full, dropping Stop\n");
             }
         }
 
@@ -206,6 +230,9 @@ class Tape {
       protected:
         // derived classes implement disk i/o loop
         virtual void diskLoop() = 0;
+
+        virtual void prepareStart() {
+        }
 
         // process derived-class specific commands on audio thread
         // must be real-time-safe: no locks, no i/o, atomics only
@@ -349,13 +376,16 @@ class Tape {
 
       protected:
       public:
-        // stop recording if running… otherwise, clear armed state and reset
+        // stop recording if started… otherwise, clear armed state and reset
         void stop() {
-            if (SfStream::isRunning) {
+            std::lock_guard<std::mutex> lifecycleLock(this->lifecycleMutex);
+            if (this->isShuttingDown) {
+                return;
+            }
+            if (this->th && this->th->joinable()) {
                 SfStream::stop();
                 return;
             }
-            std::lock_guard<std::mutex> lifecycleLock(this->lifecycleMutex);
             // file may or may not be open (deferred open may not have run yet)
             if (this->file != nullptr) {
                 sf_close(this->file);
@@ -455,7 +485,7 @@ class Tape {
             sf_info.format = SF_FORMAT_WAV | short_mask;
 
             if ((this->file = sf_open(this->pendingPath.c_str(), SFM_WRITE, &sf_info)) == nullptr) {
-                std::cout << "cannot open sndfile" << this->pendingPath << " for output (" << sf_strerror(nullptr) << ")" << std::endl;
+                norns_log(stdout, "cannot open sndfile%s for output (%s)\n", this->pendingPath.c_str(), sf_strerror(nullptr));
                 this->hasFile = false;
                 return;
             }
@@ -468,7 +498,6 @@ class Tape {
             this->dataPending = false;
 
             SfStream::isRunning = true;
-            SfStream::shouldStop = false;
             numFramesCaptured = 0;
             size_t bytesAvailable;
             while (!SfStream::shouldStop) {
@@ -500,7 +529,7 @@ class Tape {
 
                 if (framesToWrite > (int)maxFramesToWrite) {
                     // _really_ shouldn't happen
-                    std::cout << "warning: Tape::Writer has too many frames to write" << std::endl;
+                    norns_log(stdout, "warning: Tape::Writer has too many frames to write\n");
                     framesToWrite = (int)maxFramesToWrite;
                 }
 
@@ -512,7 +541,7 @@ class Tape {
                 }
 
                 if (sf_writef_float(this->file, diskOutBuf, framesToWrite) != framesToWrite) {
-                    std::cout << "error: Tape::writer failed to write (libsndfile: " << sf_strerror(this->file) << ")" << std::endl;
+                    norns_log(stdout, "error: Tape::writer failed to write (libsndfile: %s)\n", sf_strerror(this->file));
                     this->status = EIO;
                     SfStream::shouldStop = true;
                     break;
@@ -520,7 +549,7 @@ class Tape {
 
                 size_t captured = numFramesCaptured.fetch_add(framesToWrite) + framesToWrite;
                 if (captured >= maxFrames.load()) {
-                    std::cout << "Tape: writer exceeded max frame count; aborting.";
+                    norns_log(stdout, "Tape: writer exceeded max frame count; aborting.");
                     break; // stop recording when limit reached
                 }
             }
@@ -536,18 +565,17 @@ class Tape {
                 }
                 jack_ringbuffer_read(rb, (char *)diskOutBuf, framesToWrite * frameSize);
                 if (sf_writef_float(this->file, diskOutBuf, framesToWrite) != framesToWrite) {
-                    std::cout << "error: Tape::writer flush failed (libsndfile: " << sf_strerror(this->file) << ")" << std::endl;
+                    norns_log(stdout, "error: Tape::writer flush failed (libsndfile: %s)\n", sf_strerror(this->file));
                     this->status = EIO;
                     break;
                 }
                 numFramesCaptured.fetch_add(framesToWrite);
             }
 
-            std::cout << "Tape::writer closing file...";
             sf_close(this->file);
             this->file = nullptr;
             this->hasFile = false;
-            std::cout << " done." << std::endl;
+            norns_log(stdout, "Tape::writer closing file... done.\n");
         }
 
         // prepare file for writing - non-blocking, defers sf_open to diskLoop()
@@ -557,9 +585,10 @@ class Tape {
                   int bitDepth = 24) {
 
             // serialize against disk thread lifecycle and ensure prior thread is fully cleaned up
-            std::lock_guard<std::mutex> lifecycleLock(this->lifecycleMutex);
+            std::unique_lock<std::mutex> lifecycleLock(this->lifecycleMutex);
+            this->lifecycleCv.wait(lifecycleLock, [this] { return !this->isShuttingDown; });
             if (SfStream::isRunning) {
-                std::cout << "Tape Writer::open(): stream is running; no action was taken" << std::endl;
+                norns_log(stdout, "Tape Writer::open(): stream is running; no action was taken\n");
                 return false;
             }
             if (this->th && this->th->joinable()) {
@@ -676,7 +705,7 @@ class Tape {
             loopFile = loop;
             bool ok = this->enqueueCmd(SfStream::Command::SetLoop, loop ? 1u : 0u);
             if (!ok) {
-                std::cout << "Tape::Reader::setLooping(): command queue full, dropping SetLoop" << std::endl;
+                norns_log(stdout, "Tape::Reader::setLooping(): command queue full, dropping SetLoop\n");
             }
         }
 
@@ -789,9 +818,10 @@ class Tape {
 
         // prepare file for reading - non-blocking, defers sf_open to diskLoop()
         bool open(const std::string &path) {
-            std::lock_guard<std::mutex> lifecycleLock(this->lifecycleMutex);
+            std::unique_lock<std::mutex> lifecycleLock(this->lifecycleMutex);
+            this->lifecycleCv.wait(lifecycleLock, [this] { return !this->isShuttingDown; });
             if (SfStream::isRunning) {
-                std::cout << "Tape Reader::open(): stream is running; no action was taken" << std::endl;
+                norns_log(stdout, "Tape Reader::open(): stream is running; no action was taken\n");
                 return false;
             }
             if (this->th && this->th->joinable()) {
@@ -819,7 +849,8 @@ class Tape {
             return loopFile;
         }
 
-        void start() override {
+      protected:
+        void prepareStart() override {
             isPrimed = false;
             {
                 std::unique_lock<std::mutex> lock(this->diskMutex);
@@ -828,7 +859,6 @@ class Tape {
             this->transportState = TransportState::Idle;
             framesProcessed = 0;
             jack_ringbuffer_reset(this->ringBuf.get());
-            SfStream::start();
         }
 
       private:
@@ -837,13 +867,13 @@ class Tape {
             // deferred open: perform sf_open here on the disk thread
             SF_INFO sfInfo;
             if ((this->file = sf_open(this->pendingPath.c_str(), SFM_READ, &sfInfo)) == nullptr) {
-                std::cout << "Tape Reader:: cannot open sndfile " << this->pendingPath << " for input (" << sf_strerror(nullptr) << ")" << std::endl;
+                norns_log(stdout, "Tape Reader:: cannot open sndfile %s for input (%s)\n", this->pendingPath.c_str(), sf_strerror(nullptr));
                 this->hasFile = false;
                 return;
             }
 
             if (sfInfo.frames < 1) {
-                std::cout << "Tape Reader:: error reading file " << this->pendingPath << " (no frames available)" << std::endl;
+                norns_log(stdout, "Tape Reader:: error reading file %s (no frames available)\n", this->pendingPath.c_str());
                 sf_close(this->file);
                 this->file = nullptr;
                 this->hasFile = false;
@@ -851,7 +881,7 @@ class Tape {
             }
             frames = static_cast<size_t>(sfInfo.frames);
             fileSampleRate = static_cast<float>(sfInfo.samplerate);
-            std::cout << "Tape Reader:: file size " << frames << " samples" << std::endl;
+            norns_log(stdout, "Tape Reader:: file size %zu samples\n", frames.load());
             inChannels = sfInfo.channels;
             if (inChannels > NumChannels) {
                 sf_close(this->file);
@@ -873,7 +903,6 @@ class Tape {
             prime(); // pre-fill ringbuffer
             isPrimed = true;
             SfStream::isRunning = true;
-            SfStream::shouldStop = false;
             while (!SfStream::shouldStop) {
                 {
                     std::unique_lock<std::mutex> lock(this->diskMutex);
@@ -920,7 +949,7 @@ class Tape {
                             if (sf_error(this->file) != SF_ERR_NO_ERROR) {
                                 this->status = EIO;
                             }
-                            std::cout << "Tape::Reader: unable to read file" << std::endl;
+                            norns_log(stdout, "Tape::Reader: unable to read file\n");
                             SfStream::shouldStop = true;
                         } else {
                             framesRead += nextRead;

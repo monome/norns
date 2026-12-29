@@ -206,9 +206,6 @@ void ssd1322_init() {
 
 void ssd1322_deinit() {
     if (spidev_fd > 0) {
-        // Drive RST low to turn off screen.
-        gpiod_line_set_value(gpio_reset, 0);
-
         // Destroy file descriptors and handles.
         pthread_mutex_destroy(&lock);
         gpiod_line_release(gpio_reset);

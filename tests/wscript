@@ -730,10 +730,9 @@ def test(bld: BuildContext):
     # discover: group test files by directory
     tests_root, test_dirs = _discover_test_dirs(bld)
 
-    # common libs many tests require. NNG is here so units that compile
-    # norns/sidecar.cpp link, the tests themselves never reach the transport.
+    # common libs many tests require
     link_libs = ["pthread"]
-    uselibs = ["LUA53", "NNG", "ATOMIC"]
+    uselibs = ["LUA53", "ATOMIC"]
 
     # collect test units
     test_units: List[TestUnit] = []
